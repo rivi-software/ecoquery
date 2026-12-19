@@ -113,6 +113,7 @@ The site runs on Cloudflare Workers with a D1 database (EU jurisdiction), manage
   - Writes (logging, imports, deletes, settings), from the dashboard or with an API token: 30 a minute per user (`WRITE_LIMITER`).
   - Contact form messages: 3 a minute per IP address (`CONTACT_LIMITER`).
   - The last three use Cloudflare's rate-limit bindings (`cloudflare.config.ts`, `src/server/rate-limit.ts`). They count per Cloudflare location, cost no database writes, and only apply when the `cf-connecting-ip` header is present, so local requests aren't counted by IP.
+- **Security headers:** every response the Worker renders (pages, server functions, the API, MCP) gets them from `src/lib/security-headers.ts`, added by middleware in `src/start.ts`: no other site may frame a page (`frame-ancestors 'none'`, `X-Frame-Options: DENY`), browsers don't guess file types (`nosniff`), links to other sites carry only the origin, and the camera, microphone and location are off. Over HTTPS, `Strict-Transport-Security` makes browsers use HTTPS for two years (without subdomains). The Content-Security-Policy sets no script or style sources yet: that needs nonces for the server-rendered scripts plus Turnstile and PostHog. Static files get `nosniff` from `public/_headers`.
 - **`BETTER_AUTH_URL`** is set in `cloudflare.config.ts`: localhost in development, the production address otherwise.
 
 ### D1 notes
