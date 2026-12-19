@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-start";
 
 import { runWithReadReplicas } from "#/db/replication";
+import { withSecurityHeaders } from "#/lib/security-headers";
 import { createErrorAdapter } from "#/lib/server-error";
 import { reportServerError } from "#/server/error-reporting";
 import { forwardToPostHog, POSTHOG_PROXY_PREFIX } from "#/server/posthog-proxy";
@@ -35,6 +36,18 @@ const reportUncaught = createMiddleware().server(async ({ next }) => {
 		reportServerError(error);
 		throw error;
 	}
+});
+
+/**
+ * Adds the security headers (src/lib/security-headers.ts) to every response
+ * the Worker renders: pages, server functions, the API and MCP.
+ */
+const securityHeaders = createMiddleware().server(async ({ request, next }) => {
+	const addHeaders = <T extends { response: Response }>(result: T): T => ({
+		...result,
+		response: withSecurityHeaders(result.response, request.url),
+	});
+	return addHeaders(await next());
 });
 
 const canonicalHost = createMiddleware().server(({ request, next }) => {
@@ -85,6 +98,7 @@ export const startInstance = createStart(() => ({
 	serializationAdapters: [errorAdapter],
 	requestMiddleware: [
 		reportUncaught,
+		securityHeaders,
 		canonicalHost,
 		csrf,
 		limitRequests,
