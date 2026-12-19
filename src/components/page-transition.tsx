@@ -11,15 +11,16 @@ import { useEffect, ViewTransition } from "react";
  *
  * React runs updates like a navigation inside a view transition once the app
  * renders a `<ViewTransition>`, but it takes the page as a whole out of it
- * (`view-transition-name: none` on `<html>`), leaving only what a
+ * (`view-transition-name: none` on `<html>`, and an animation holding
+ * `::view-transition-group(root)` at opacity 0), leaving only what a
  * `<ViewTransition>` wraps to animate. Wrapping the pages would give each of
  * their sections a cross-fade of its own instead of the wipe.
  *
  * So a change of page is announced on `<html>` before React starts on it
  * (`announcePageChange`, called by src/components/link.tsx), and styles.css
- * keeps the whole page in the transition while that is set. Other updates,
- * such as typing in the dataset's filter, announce nothing and change the
- * page without the wipe. So do the browser's back and forward buttons:
+ * keeps the whole page in the transition, and visible, while that is set.
+ * Other updates, such as typing in the dataset's filter, announce nothing and
+ * change the page without the wipe. So do the browser's back and forward buttons:
  * Next.js puts those pages back at once, outside a transition.
  */
 

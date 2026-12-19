@@ -1747,6 +1747,12 @@
 html[data-page-change] {
   view-transition-name: root !important;
 }
+/* React also fades the page's layer of the transition to nothing with a
+   script animation, which would leave the page blank until the wipe ends.
+   !important beats that animation. */
+html[data-page-change]::view-transition-group(root) {
+  opacity: 1 !important;
+}
 
 ::view-transition-image-pair(root) {
   isolation: auto;
