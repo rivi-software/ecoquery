@@ -1,17 +1,32 @@
-import { useQueryErrorResetBoundary } from "@tanstack/react-query";
-import type { ErrorComponentProps } from "@tanstack/react-router";
-import { Link, useRouter } from "@tanstack/react-router";
-import { useCallback, useEffect } from "react";
+"use client";
 
+import { useQueryErrorResetBoundary } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
+import { startTransition, useCallback, useEffect } from "react";
+
+import { Link } from "#/components/link";
 import { captureError } from "#/lib/analytics";
 
-export const ErrorPage = ({ error }: ErrorComponentProps) => {
+export const ErrorPage = ({
+	error,
+	reset,
+}: {
+	error: Error;
+	/** Renders the page again */
+	reset: () => void;
+}) => {
 	const router = useRouter();
 	const queryErrorResetBoundary = useQueryErrorResetBoundary();
 	const unauthorized =
 		error instanceof Error && error.message === "Unauthorized";
 
-	const retry = useCallback(() => router.invalidate(), [router]);
+	// Asks the server for the page again, then shows it in place of this one.
+	const retry = useCallback(() => {
+		startTransition(() => {
+			router.refresh();
+			reset();
+		});
+	}, [reset, router]);
 
 	useEffect(() => {
 		if (!unauthorized) {
@@ -37,7 +52,7 @@ export const ErrorPage = ({ error }: ErrorComponentProps) => {
 			</p>
 			<div className="mt-8 flex justify-center gap-4">
 				{unauthorized ? (
-					<Link className="btn-primary" to="/login">
+					<Link className="btn-primary" href="/login">
 						Sign in
 					</Link>
 				) : (
@@ -45,7 +60,7 @@ export const ErrorPage = ({ error }: ErrorComponentProps) => {
 						Try again
 					</button>
 				)}
-				<Link className="btn-secondary" to="/">
+				<Link className="btn-secondary" href="/">
 					Back home
 				</Link>
 			</div>

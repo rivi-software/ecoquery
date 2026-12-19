@@ -1,4 +1,5 @@
-import { Link, useRouter } from "@tanstack/react-router";
+"use client";
+
 import { useCallback, useState } from "react";
 
 import {
@@ -7,12 +8,14 @@ import {
 	FormAlert,
 } from "#/components/auth-layout";
 import { GitHubButton, useLeaveForGitHub } from "#/components/github-button";
+import { Link } from "#/components/link";
 import { PasswordField } from "#/components/password-field";
 import { analyticsPerson, setPerson, track } from "#/lib/analytics";
 import { authClient } from "#/lib/auth-client";
 import { githubErrorMessage } from "#/lib/github-errors";
 import { withGitHubSignInEvent } from "#/lib/github-sign-in-event";
 import { OPERATOR } from "#/lib/site";
+import { enterAs } from "#/server/navigation";
 
 const SUBMIT_LABEL = {
 	signin: { idle: "Sign in", pending: "Signing in…" },
@@ -86,7 +89,6 @@ export const AuthForm = ({
 	mode: "signin" | "signup";
 	redirectTo?: string;
 }) => {
-	const router = useRouter();
 	const [error, setError] = useState<string | null>(null);
 	const [pending, setPending] = useState(false);
 	const isSignup = mode === "signup";
@@ -116,13 +118,13 @@ export const AuthForm = ({
 			}
 			setPerson(data ? analyticsPerson(data.user) : null);
 			track(mode === "signup" ? "signed_up" : "signed_in", { method: "email" });
-			// A navigation runs every route's beforeLoad again, the root's too, so
-			// the new session loads on the way. router.invalidate() would also rerun
-			// this page's own "signed in already" redirect to /dashboard, which
-			// raced this one and could win.
-			await router.navigate({ to: redirectTo });
+			// Goes there as the person who just signed in: the header and every
+			// page are looked up again on the way (src/server/navigation.ts).
+			// Refreshing this page instead would run its own "signed in already"
+			// redirect to /dashboard, whatever `redirectTo` says.
+			await enterAs(redirectTo);
 		},
-		[mode, redirectTo, router]
+		[mode, redirectTo]
 	);
 
 	return (
@@ -131,14 +133,14 @@ export const AuthForm = ({
 				isSignup ? (
 					<>
 						Have an account?{" "}
-						<Link className="link" to="/login">
+						<Link className="link" href="/login">
 							Sign in
 						</Link>
 					</>
 				) : (
 					<>
 						New here?{" "}
-						<Link className="link" to="/signup">
+						<Link className="link" href="/signup">
 							Create an account
 						</Link>
 					</>
@@ -152,7 +154,7 @@ export const AuthForm = ({
 								{OPERATOR.name}, which runs EcoQuery, keeps your logged usage
 								and imports in your account. It stores counts, never the text of
 								your chats.{" "}
-								<Link className="link text-ink" to="/privacy">
+								<Link className="link text-ink" href="/privacy">
 									What is stored
 								</Link>
 							</>
@@ -163,7 +165,7 @@ export const AuthForm = ({
 					{/* On both pages, above both buttons: GitHub on the sign-in page also opens new accounts */}
 					<p className="mt-3 mb-0">
 						By continuing, you accept the{" "}
-						<Link className="link text-ink" to="/terms">
+						<Link className="link text-ink" href="/terms">
 							terms of service
 						</Link>
 						.

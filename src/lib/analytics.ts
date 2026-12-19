@@ -1,6 +1,7 @@
 import type { CaptureResult, PostHog } from "posthog-js";
 
 import type { Audience } from "#/lib/audience";
+import { isDev, release } from "#/lib/release";
 import { isServerErrorCopy } from "#/lib/server-error";
 import { SITE_URL } from "#/lib/site";
 import { stripQueryStrings, withoutQuery } from "#/lib/url-privacy";
@@ -155,7 +156,7 @@ export const analyticsPerson = (user: {
  * the Worker reports itself, with the stack the browser never sees, and strips
  * query strings from URLs. Campaign tags such as utm_source are kept as their
  * own properties. Adds the audience, unless track() already did, and the
- * release: the commit the site was built from (vite.config.ts), so errors and
+ * release: the commit the site was built from (next.config.ts), so errors and
  * numbers can be told apart by deploy.
  */
 const beforeSend = (event: CaptureResult | null): CaptureResult | null => {
@@ -168,7 +169,7 @@ const beforeSend = (event: CaptureResult | null): CaptureResult | null => {
 		}
 	}
 	event.properties.audience ??= audience;
-	event.properties.release = import.meta.env.VITE_RELEASE;
+	event.properties.release = release();
 	return event;
 };
 
@@ -214,16 +215,14 @@ const startRecordings = async (posthog: PostHog): Promise<void> => {
  * Runs only on the live site, like the Worker's reports
  * (src/server/error-reporting.ts). Local builds and preview deployments on
  * workers.dev send nothing, so testing them doesn't add to the visitor numbers
- * or the error list. Under `vite dev` errors show in the console, hot reloads
- * run files saved halfway through an edit, and some errors only happen in dev:
- * while the dev server restarts, Vite answers server function calls with a bare
- * 500 that has no content type, and TanStack throws "expected content-type
- * header to be set". None of it belongs with production's.
+ * or the error list. Under `npm run dev` errors show in the console, hot
+ * reloads run files saved halfway through an edit, and some errors only happen
+ * while the dev server restarts. None of it belongs with production's.
  */
 export const initAnalytics = (): Promise<PostHog> | undefined => {
 	if (
 		typeof window === "undefined" ||
-		import.meta.env.DEV ||
+		isDev() ||
 		window.location.origin !== SITE_URL
 	) {
 		return undefined;

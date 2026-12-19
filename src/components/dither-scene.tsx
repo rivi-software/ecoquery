@@ -1,3 +1,5 @@
+"use client";
+
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef } from "react";
 
 import type { Frame } from "#/lib/dither";

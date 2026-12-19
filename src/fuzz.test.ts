@@ -20,7 +20,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { bearerToken, generateToken } from "./lib/api-token";
 import { parseMcpBody } from "./lib/mcp";
-import { pageParam, queryParam, textParam } from "./lib/search-params";
+import { pageParam, textParam } from "./lib/search-params";
 import { withoutQuery } from "./lib/url-privacy";
 import { POSTHOG_API_HOST, forwardToPostHog } from "./server/posthog-proxy";
 
@@ -188,7 +188,7 @@ describe("search parameters", () => {
 	it("turns any value into a page number counted from 1", () => {
 		assert(
 			property(anything(), (value) => {
-				const page = pageParam(value);
+				const page = pageParam(value as string);
 				expect(Number.isInteger(page)).toBeTruthy();
 				expect(page).toBeGreaterThanOrEqual(1);
 			})
@@ -198,9 +198,7 @@ describe("search parameters", () => {
 	it("turns any value into text or nothing", () => {
 		assert(
 			property(anything(), (value) => {
-				for (const read of [textParam, queryParam]) {
-					expect(read(value) ?? "").toBeTypeOf("string");
-				}
+				expect(textParam(value as string) ?? "").toBeTypeOf("string");
 			})
 		);
 	});

@@ -8,6 +8,7 @@ export default defineConfig({
 		".agents",
 		"**/artifacts",
 		"**/drizzle",
+		"**/.drizzle",
 		"src/styles.css",
 	],
 	useTabs: true,

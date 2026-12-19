@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { runWithReadReplicas, withReadReplicas } from "./replication";
+import {
+	hasReadReplicaSessions,
+	runWithReadReplicas,
+	withReadReplicas,
+} from "./replication";
 
 const COOKIE = "d1-bookmark";
 const START = "00000001-00000002-00000003-aaaa";
@@ -35,52 +39,53 @@ const fakeDatabase = (bookmarkAfterQuery: string | null) => {
 	return { database, opened, queries };
 };
 
-const request = (cookie?: string, url = "https://ecoquery.eu/dashboard") =>
-	new Request(url, { headers: cookie ? { cookie } : {} });
+const cookies = (entries: Record<string, string> = {}) =>
+	new Map(Object.entries(entries));
 
-const respond = () => Promise.resolve({ response: new Response("ok") });
+const done = () => Promise.resolve("ok");
 
 describe(withReadReplicas, () => {
-	it("starts unconstrained and saves the new bookmark in a cookie", async () => {
+	it("starts unconstrained and returns the new bookmark to save", async () => {
 		const { database, opened } = fakeDatabase(AFTER_WRITE);
 		const replicated = withReadReplicas(database, COOKIE);
 
-		const { response } = await runWithReadReplicas(request(), () => {
+		const { bookmarks, result } = await runWithReadReplicas(cookies(), () => {
 			replicated.prepare("select 1");
-			return respond();
+			return done();
 		});
 
+		expect(result).toBe("ok");
 		expect(opened).toStrictEqual(["first-unconstrained"]);
-		expect(response.headers.get("set-cookie")).toBe(
-			`${COOKIE}=${AFTER_WRITE}; Path=/; Max-Age=3600; HttpOnly; SameSite=Lax; Secure`
-		);
+		expect(bookmarks).toStrictEqual([
+			{ name: COOKIE, value: AFTER_WRITE, maxAge: 3600 },
+		]);
 	});
 
 	it("continues from the bookmark the request carries", async () => {
 		const { database, opened } = fakeDatabase(START);
 		const replicated = withReadReplicas(database, COOKIE);
 
-		const { response } = await runWithReadReplicas(
-			request(`other=1; ${COOKIE}=${START}`),
+		const { bookmarks } = await runWithReadReplicas(
+			cookies({ other: "1", [COOKIE]: START }),
 			() => {
 				replicated.prepare("select 1");
-				return respond();
+				return done();
 			}
 		);
 
 		expect(opened).toStrictEqual([START]);
 		// Unchanged bookmark: nothing to send back.
-		expect(response.headers.get("set-cookie")).toBeNull();
+		expect(bookmarks).toStrictEqual([]);
 	});
 
 	it("opens one session per request, shared by all its queries", async () => {
 		const { database, opened, queries } = fakeDatabase(AFTER_WRITE);
 		const replicated = withReadReplicas(database, COOKIE);
 
-		await runWithReadReplicas(request(), () => {
+		await runWithReadReplicas(cookies(), () => {
 			replicated.prepare("select 1");
 			replicated.prepare("select 2");
-			return respond();
+			return done();
 		});
 
 		expect(opened).toHaveLength(1);
@@ -91,54 +96,32 @@ describe(withReadReplicas, () => {
 		const { database, opened } = fakeDatabase(null);
 		const replicated = withReadReplicas(database, COOKIE);
 
-		await runWithReadReplicas(request(`${COOKIE}=<script>`), () => {
+		await runWithReadReplicas(cookies({ [COOKIE]: "<script>" }), () => {
 			replicated.prepare("select 1");
-			return respond();
+			return done();
 		});
 
 		expect(opened).toStrictEqual(["first-unconstrained"]);
 	});
 
-	it("sets no cookie when the request never queries", async () => {
+	it("returns no bookmark when the request never queries", async () => {
 		const { database, opened } = fakeDatabase(AFTER_WRITE);
 		withReadReplicas(database, COOKIE);
 
-		const { response } = await runWithReadReplicas(request(), respond);
+		const { bookmarks } = await runWithReadReplicas(cookies(), done);
 
 		expect(opened).toStrictEqual([]);
-		expect(response.headers.get("set-cookie")).toBeNull();
+		expect(bookmarks).toStrictEqual([]);
 	});
 
-	it("leaves out Secure over plain http (local dev)", async () => {
-		const { database } = fakeDatabase(AFTER_WRITE);
-		const replicated = withReadReplicas(database, COOKIE);
+	it("knows when it is inside a request's sessions", async () => {
+		expect(hasReadReplicaSessions()).toBeFalsy();
 
-		const { response } = await runWithReadReplicas(
-			request(undefined, "http://localhost:3000/"),
-			() => {
-				replicated.prepare("select 1");
-				return respond();
-			}
+		const { result } = await runWithReadReplicas(cookies(), () =>
+			Promise.resolve(hasReadReplicaSessions())
 		);
 
-		expect(response.headers.get("set-cookie")).not.toContain("Secure");
-	});
-
-	it("copies a response whose headers are read-only", async () => {
-		const { database } = fakeDatabase(AFTER_WRITE);
-		const replicated = withReadReplicas(database, COOKIE);
-		// Redirect responses have immutable headers, like fetch() responses.
-		const locked = Response.redirect("https://ecoquery.eu/login", 302);
-
-		const { response } = await runWithReadReplicas(request(), () => {
-			replicated.prepare("select 1");
-			return Promise.resolve({ response: locked });
-		});
-
-		expect(response).not.toBe(locked);
-		expect(response.status).toBe(302);
-		expect(response.headers.get("location")).toBe("https://ecoquery.eu/login");
-		expect(response.headers.get("set-cookie")).toContain(AFTER_WRITE);
+		expect(result).toBeTruthy();
 	});
 
 	it("sends queries outside a request to the primary", () => {

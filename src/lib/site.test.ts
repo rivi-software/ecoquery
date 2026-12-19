@@ -17,24 +17,23 @@ import {
 const MAX_TITLE = 60;
 const MAX_DESCRIPTION = 160;
 
-type Meta = Partial<Record<"content" | "name" | "property" | "title", string>>;
-
-const content = (meta: Meta[], key: string) =>
-	meta.find((m) => m.name === key || m.property === key)?.content;
-
 describe(seo, () => {
 	it("points the canonical link and og:url at the page itself", () => {
-		const { meta, links } = seo("data");
-		expect(links).toStrictEqual([
-			{ rel: "canonical", href: `${SITE_URL}/data` },
-		]);
-		expect(content(meta, "og:url")).toBe(`${SITE_URL}/data`);
+		const { alternates, openGraph } = seo("data");
+		expect(alternates.canonical).toBe(`${SITE_URL}/data`);
+		expect(openGraph.url).toBe(`${SITE_URL}/data`);
 	});
 
 	it("shows the home card, described as such, for a page without its own", () => {
-		const { meta } = seo("privacy");
-		expect(content(meta, "og:image")).toBe(`${SITE_URL}/og/home.png`);
-		expect(content(meta, "og:image:alt")).toBe(PAGES.home.shareText);
+		const [image] = seo("privacy").openGraph.images;
+		expect(image.url).toBe(`${SITE_URL}/og/home.png`);
+		expect(image.alt).toBe(PAGES.home.shareText);
+	});
+
+	it("keeps the site name and card type a page's own tags would replace", () => {
+		const { openGraph, twitter } = seo("reduce");
+		expect(openGraph.siteName).toBe("EcoQuery");
+		expect(twitter.card).toBe("summary_large_image");
 	});
 
 	it("keeps every title and description short enough to show in full", () => {
@@ -47,9 +46,8 @@ describe(seo, () => {
 
 describe(unlisted, () => {
 	it("asks search engines not to list the page", () => {
-		expect(unlisted("Sign in · EcoQuery").meta).toContainEqual({
-			name: "robots",
-			content: "noindex",
+		expect(unlisted("Sign in · EcoQuery").robots).toStrictEqual({
+			index: false,
 		});
 	});
 });

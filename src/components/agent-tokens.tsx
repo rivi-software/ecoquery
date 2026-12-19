@@ -1,3 +1,5 @@
+"use client";
+
 import { useMutation } from "@tanstack/react-query";
 import type { FormEvent } from "react";
 import { useCallback, useId, useRef, useState } from "react";
@@ -8,10 +10,11 @@ import { agentSetupPrompt } from "#/lib/agent-setup-prompt";
 import { NO_CAPTURE } from "#/lib/analytics";
 import { focusOnMount } from "#/lib/focus-on-mount";
 import { createApiTokenMutation, revokeApiTokenMutation } from "#/lib/queries";
+import type { ActionData } from "#/lib/server-error";
 import { CLI_PACKAGE } from "#/lib/site";
 import type { listApiTokens } from "#/server/api-tokens";
 
-type Token = Awaited<ReturnType<typeof listApiTokens>>[number];
+type Token = ActionData<typeof listApiTokens>[number];
 
 const DATE_FORMAT = new Intl.DateTimeFormat("en-GB", {
 	day: "numeric",

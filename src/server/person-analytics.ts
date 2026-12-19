@@ -6,13 +6,15 @@
  *
  * Only for the server's own routes: the browser never imports this module.
  */
-import { waitUntil } from "cloudflare:workers";
 
 import type { EventProperties } from "#/lib/analytics";
 import { POSTHOG_KEY } from "#/lib/analytics";
+import { isDev, release } from "#/lib/release";
 import { SITE_URL } from "#/lib/site";
 import type { AgentUser } from "#/server/agent";
 import { POSTHOG_API_HOST } from "#/server/posthog-proxy";
+
+import { waitUntil } from "./cloudflare";
 
 /** Events sent from the Worker on someone's behalf. */
 export type PersonEvent =
@@ -36,7 +38,7 @@ export const personFor = (
 		: { distinctId: agentUser.userId, anonymous: false };
 
 /**
- * Sends one event after the response. Skipped under `vite dev` and off the
+ * Sends one event after the response. Skipped under `npm run dev` and off the
  * live site, like the Worker's error reports (src/server/error-reporting.ts).
  */
 export const capturePersonEvent = (
@@ -45,7 +47,7 @@ export const capturePersonEvent = (
 	event: PersonEvent,
 	properties: EventProperties
 ): void => {
-	if (import.meta.env.DEV || new URL(request.url).origin !== SITE_URL) {
+	if (isDev() || new URL(request.url).origin !== SITE_URL) {
 		return;
 	}
 	const { distinctId, anonymous } = personFor(agentUser);
@@ -66,7 +68,7 @@ export const capturePersonEvent = (
 					properties: {
 						...properties,
 						audience: "agent",
-						release: import.meta.env.VITE_RELEASE,
+						release: release(),
 						...(anonymous ? { $process_person_profile: false } : {}),
 					},
 				});

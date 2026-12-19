@@ -9,7 +9,7 @@ export const POSTHOG_PROXY_PREFIX = "/ingest/";
 /**
  * First-party proxy for PostHog (see src/lib/analytics.ts). Forwards
  * /ingest/* to PostHog's EU region without the visitor's cookies. Runs as
- * request middleware (src/start.ts) because the router would strip the
+ * part of the proxy (src/proxy.ts), not as a route, which would lose the
  * trailing slashes PostHog's endpoints use.
  */
 export const forwardToPostHog = async (request: Request): Promise<Response> => {

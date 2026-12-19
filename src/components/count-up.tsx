@@ -1,3 +1,5 @@
+"use client";
+
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 const subscribe = () => () => {

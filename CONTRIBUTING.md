@@ -21,10 +21,11 @@ You need Node 26 (the version CI uses) and npm.
 
 ```bash
 npm install
-cp .dev.vars.example .dev.vars   # then set BETTER_AUTH_SECRET (npx -y @better-auth/cli secret)
-npm run db:migrate:local
-npm run dev                      # http://localhost:3000
+cp .env.example .env   # then set BETTER_AUTH_SECRET (npx -y @better-auth/cli secret)
+npm run dev            # http://localhost:3000
 ```
+
+`npm run dev` needs no Cloudflare account: the databases are local files, made and migrated when it starts.
 
 Sign-in only works on port 3000. GitHub sign-in and the contact form need keys of their own; [Local development](README.md#local-development) in the README explains how to get them. You can work on everything else without them.
 

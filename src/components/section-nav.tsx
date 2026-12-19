@@ -1,4 +1,5 @@
-import { useNavigate } from "@tanstack/react-router";
+"use client";
+
 import type { MouseEvent } from "react";
 import { useCallback, useEffect, useState } from "react";
 
@@ -64,41 +65,29 @@ const useSectionInView = (sections: readonly PageSection[]): string => {
 
 /**
  * Scrolls to a section and focuses its heading (`#<id>-title`), as following
- * a link to it would, then puts it in the address through the router. A plain
- * link to #id makes the router redraw the page with the page-change wipe.
+ * a link to it would, then puts it in the address without a new history
+ * entry. A plain link to #id would add one for every section visited.
  */
-export const useJumpToSection = () => {
-	const navigate = useNavigate();
-	return useCallback(
-		async (event: MouseEvent<HTMLAnchorElement>) => {
-			const elsewhere =
-				event.button !== 0 ||
-				event.metaKey ||
-				event.ctrlKey ||
-				event.shiftKey ||
-				event.altKey;
-			if (elsewhere) {
-				return;
-			}
-			event.preventDefault();
-			const id = event.currentTarget.hash.slice(1);
-			// Smooth unless the visitor asks for reduced motion, as set in styles.css
-			document.querySelector(`#${id}`)?.scrollIntoView();
-			document
-				.querySelector<HTMLElement>(`#${id}-title`)
-				?.focus({ preventScroll: true });
-			await navigate({
-				hash: id,
-				hashScrollIntoView: false,
-				replace: true,
-				resetScroll: false,
-				to: ".",
-				viewTransition: false,
-			});
-		},
-		[navigate]
-	);
-};
+export const useJumpToSection = () =>
+	useCallback((event: MouseEvent<HTMLAnchorElement>) => {
+		const elsewhere =
+			event.button !== 0 ||
+			event.metaKey ||
+			event.ctrlKey ||
+			event.shiftKey ||
+			event.altKey;
+		if (elsewhere) {
+			return;
+		}
+		event.preventDefault();
+		const id = event.currentTarget.hash.slice(1);
+		// Smooth unless the visitor asks for reduced motion, as set in styles.css
+		document.querySelector(`#${id}`)?.scrollIntoView();
+		document
+			.querySelector<HTMLElement>(`#${id}-title`)
+			?.focus({ preventScroll: true });
+		window.history.replaceState(null, "", `#${id}`);
+	}, []);
 
 /**
  * A page's sections, marking the one in view as the page scrolls: a row of

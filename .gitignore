@@ -4,11 +4,8 @@ dist
 dist-ssr
 *.local
 .env
-.nitro
-.tanstack
-.wrangler
-.output
-.vinxi
+.env.*
+!.env.example
 __unconfig*
 todos.json
 
@@ -18,9 +15,11 @@ todos.json
 *.db-wal
 *.db-shm
 
-# Cloudflare
-.dev.vars
-.dev.vars.*
-!.dev.vars.example
+# Next.js and its build for Cloudflare
+.next
+.open-next
+next-env.d.ts
+*.tsbuildinfo
 
-.cloudflare/
+# Alchemy's local state, local databases and saved emails
+.alchemy

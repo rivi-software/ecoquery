@@ -1,3 +1,5 @@
+"use client";
+
 /**
  * Single-series charts. One hue (magnitude), square bars, a recessive grid,
  * hover/focus tooltips, and a visually hidden table for screen readers.

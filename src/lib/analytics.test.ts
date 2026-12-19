@@ -72,8 +72,8 @@ describe("analytics audience", () => {
 		// Analytics runs only in a production browser on the live site
 		vi.stubGlobal("window", globalThis);
 		vi.stubGlobal("location", new URL(SITE_URL));
-		vi.stubEnv("DEV", false);
-		vi.stubEnv("VITE_RELEASE", "abc1234");
+		vi.stubEnv("NODE_ENV", "production");
+		vi.stubEnv("NEXT_PUBLIC_RELEASE", "abc1234");
 		await initAnalytics();
 		config = posthog.init.mock.lastCall?.[1];
 		const hook = config?.before_send;
@@ -289,7 +289,7 @@ describe("analytics off the live site", () => {
 	])("sends nothing from %s", (origin) => {
 		vi.stubGlobal("window", globalThis);
 		vi.stubGlobal("location", new URL(origin));
-		vi.stubEnv("DEV", false);
+		vi.stubEnv("NODE_ENV", "production");
 		expect(initAnalytics()).toBeUndefined();
 	});
 });

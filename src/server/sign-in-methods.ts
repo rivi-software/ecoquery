@@ -1,4 +1,5 @@
-import { createServerFn } from "@tanstack/react-start";
+"use server";
+
 import { and, eq, exists, isNotNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 
@@ -6,13 +7,13 @@ import { db } from "#/db";
 import { account } from "#/db/schema";
 import { ExpectedError } from "#/lib/expected-error";
 
-import { requireUser } from "./auth";
-import { limitWrites } from "./rate-limit";
+import { runAction } from "./action";
+import { limitWrites, requireUser } from "./session";
 
 /** How the signed-in user can sign in: with a password, with GitHub, or both. */
-export const getSignInMethods = createServerFn({ method: "GET" })
-	.middleware([requireUser])
-	.handler(async ({ context }) => {
+export const getSignInMethods = async () =>
+	await runAction(async () => {
+		const context = await requireUser();
 		const rows = await db
 			.select({ providerId: account.providerId })
 			.from(account)
@@ -29,9 +30,9 @@ export const getSignInMethods = createServerFn({ method: "GET" })
  * so nobody is locked out. Better Auth's own unlink-account asks for a sign-in
  * from the last day as well; removing the second way in doesn't need that.
  */
-export const disconnectGitHub = createServerFn({ method: "POST" })
-	.middleware([limitWrites])
-	.handler(async ({ context }) => {
+export const disconnectGitHub = async () =>
+	await runAction(async () => {
+		const context = await limitWrites();
 		const credential = alias(account, "credential");
 		const hasPassword = exists(
 			db

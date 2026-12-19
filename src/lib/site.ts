@@ -1,10 +1,11 @@
 /**
  * Where the site lives and how its public pages introduce themselves to
- * search engines and link previews. Kept free of imports so the Cloudflare
- * config and the OG image script can both read it.
+ * search engines and link previews. Kept free of imports that run, so the OG
+ * image script can read it too.
  */
+import type { Metadata } from "next";
 
-/** The one address the site is served from. Other attached domains redirect here (see src/start.ts). */
+/** The one address the site is served from. Other attached domains redirect here (see src/proxy.ts). */
 export const SITE_URL = "https://ecoquery.eu";
 export const SITE_NAME = "EcoQuery";
 
@@ -130,56 +131,58 @@ export type PageKey = keyof typeof PAGES;
 export const absoluteUrl = (path: string): string =>
 	new URL(path, SITE_URL).toString();
 
-/** Image tags for a link-preview card. Its alt text is the share text of the page it was drawn for. */
-const previewCard = (card: OgCard) => {
-	const image = absoluteUrl(`/og/${card}.png`);
-	return [
-		{ property: "og:image", content: image },
-		{ property: "og:image:width", content: String(OG_SIZE.width) },
-		{ property: "og:image:height", content: String(OG_SIZE.height) },
-		{ property: "og:image:alt", content: PAGES[card].shareText },
-		{ name: "twitter:image", content: image },
-	];
-};
+/** A link-preview card's image. Its alt text is the share text of the page it was drawn for. */
+const previewCard = (card: OgCard) => ({
+	url: absoluteUrl(`/og/${card}.png`),
+	width: OG_SIZE.width,
+	height: OG_SIZE.height,
+	alt: PAGES[card].shareText,
+});
+
+/** Link-preview details every page shares. A page's own replace these whole, so seo() repeats them. */
+const openGraph = (card: OgCard) => ({
+	siteName: SITE_NAME,
+	type: "website" as const,
+	images: [previewCard(card)],
+});
+
+const twitter = (card: OgCard) => ({
+	card: "summary_large_image" as const,
+	images: [previewCard(card).url],
+});
 
 /**
- * Link-preview tags for every page. Public pages add their own title,
- * description and card with seo(); the rest, such as the sign-in forms, show
- * their tab title over the home page's card.
+ * Head tags for every page (src/app/layout.tsx). Public pages add their own
+ * title, description and card with seo(); the rest, such as the sign-in
+ * forms, show their tab title over the home page's card.
  */
-export const SITE_META = [
-	{ property: "og:site_name", content: SITE_NAME },
-	{ property: "og:type", content: "website" },
-	{ name: "twitter:card", content: "summary_large_image" },
-	...previewCard("home"),
-];
+export const SITE_METADATA = {
+	title: SITE_NAME,
+	icons: { icon: { url: "/favicon.svg", type: "image/svg+xml" } },
+	openGraph: openGraph("home"),
+	twitter: twitter("home"),
+} satisfies Metadata;
 
 /** Title, description, canonical link and Open Graph / Twitter card tags for a public page. */
 export const seo = (key: PageKey) => {
 	const page: PageMeta = PAGES[key];
 	const url = absoluteUrl(page.path);
+	const { title, description } = page;
 	return {
-		meta: [
-			{ title: page.title },
-			{ name: "description", content: page.description },
-			{ property: "og:url", content: url },
-			{ property: "og:title", content: page.title },
-			{ property: "og:description", content: page.description },
-			{ name: "twitter:title", content: page.title },
-			{ name: "twitter:description", content: page.description },
-			...previewCard(page.og),
-		],
-		links: [{ rel: "canonical", href: url }],
-	};
+		title,
+		description,
+		alternates: { canonical: url },
+		openGraph: { ...openGraph(page.og), url, title, description },
+		twitter: { ...twitter(page.og), title, description },
+	} satisfies Metadata;
 };
 
 /**
  * Head for a page that should stay out of search results: the sign-in forms,
  * which every page links to but which say nothing a search should find.
  */
-export const unlisted = (title: string) => ({
-	meta: [{ title }, { name: "robots", content: "noindex" }],
-});
+export const unlisted = (title: string) =>
+	({ title, robots: { index: false } }) satisfies Metadata;
 
 /** Every public page, for search engines. Served at /sitemap.xml and named in public/robots.txt. */
 export const sitemapXml = (): string =>
@@ -193,11 +196,13 @@ export const sitemapXml = (): string =>
 		"",
 	].join("\n");
 
-/** A head script entry carrying schema.org data. */
-export const jsonLd = (data: object) => ({
-	type: "application/ld+json",
-	children: JSON.stringify(data),
-});
+/**
+ * The text of a `<script type="application/ld+json">` carrying schema.org
+ * data (src/components/json-ld.tsx). `<` is escaped, so nothing in the data
+ * can close the script early.
+ */
+export const jsonLd = (data: object): string =>
+	JSON.stringify(data).replaceAll("<", "\\u003c");
 
 const ORGANIZATION = {
 	"@type": "Organization",

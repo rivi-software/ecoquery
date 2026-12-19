@@ -8,6 +8,7 @@ import {
 
 import type { AnalyticsEvent, EventProperties } from "#/lib/analytics";
 import { captureError, track } from "#/lib/analytics";
+import { unwrap } from "#/lib/server-error";
 import { usageEventProperties } from "#/lib/usage-event";
 import {
 	createApiToken,
@@ -29,9 +30,11 @@ import {
 
 /*
  * Every read of signed-in data goes through TanStack Query, and every write is
- * a mutation that names the queries it changes. Route loaders fill the cache
- * with `ensureQueryData`, so pages render without waiting, and components read
- * it with `useSuspenseQuery`.
+ * a mutation that names the queries it changes. Pages fill the cache on the
+ * server (src/server/prefetch.tsx), so they render without waiting, and
+ * components read it with `useSuspenseQuery`. Both call the server actions in
+ * src/server, which answer with a result that `unwrap` turns into data or an
+ * error (src/lib/server-error.ts).
  */
 
 declare module "@tanstack/react-query" {
@@ -57,8 +60,8 @@ declare module "@tanstack/react-query" {
 const FRESH_FOR_MS = 30_000;
 
 /**
- * The cache behind one router: one per request on the server, so visitors
- * never share data, and one for the life of the page in the browser.
+ * The cache: one per request on the server, so visitors never share data, and
+ * one for the life of the page in the browser.
  */
 export const createQueryClient = (): QueryClient =>
 	new QueryClient({
@@ -111,7 +114,7 @@ export const dashboardQuery = (userId: string) =>
 			// the browser that takes it over agree on "this month".
 			const now = new Date();
 			return {
-				...(await getDashboard()),
+				...unwrap(await getDashboard()),
 				month: now.toISOString().slice(0, 7),
 				day: now.getUTCDate(),
 			};
@@ -125,79 +128,76 @@ export const historyQuery = (
 ) =>
 	queryOptions({
 		queryKey: [...USAGE, userId, "history", search],
-		queryFn: () => getHistory({ data: search }),
+		queryFn: async () => unwrap(await getHistory(search)),
 	});
 
 /** The grid and monthly budget chosen in Settings, and the role on Insights. */
 export const settingsQuery = (userId: string) =>
 	queryOptions({
 		queryKey: [...SETTINGS, userId],
-		queryFn: () => getSettings(),
+		queryFn: async () => unwrap(await getSettings()),
 	});
 
 /** Tokens agents log usage with. */
 export const apiTokensQuery = (userId: string) =>
 	queryOptions({
 		queryKey: [...API_TOKENS, userId],
-		queryFn: () => listApiTokens(),
+		queryFn: async () => unwrap(await listApiTokens()),
 	});
 
 /** Whether the account has a password, GitHub, or both to sign in with. */
 export const signInMethodsQuery = (userId: string) =>
 	queryOptions({
 		queryKey: [...SIGN_IN_METHODS, userId],
-		queryFn: () => getSignInMethods(),
+		queryFn: async () => unwrap(await getSignInMethods()),
 	});
 
-/** The `data` a server function takes. */
-type DataOf<TServerFn> = TServerFn extends (options: {
-	data: infer TData;
-}) => unknown
-	? TData
-	: never;
+/** What a server action takes. */
+type InputOf<TAction extends (input: never) => unknown> =
+	Parameters<TAction>[0];
 
 export const addManualEntryMutation = mutationOptions({
-	mutationFn: (entry: DataOf<typeof addManualEntry>) =>
-		addManualEntry({ data: entry }),
+	mutationFn: async (entry: InputOf<typeof addManualEntry>) =>
+		unwrap(await addManualEntry(entry)),
 	meta: {
 		invalidates: [USAGE],
 		event: "usage_logged",
 		eventProperties: (entry) =>
 			usageEventProperties({
-				...(entry as DataOf<typeof addManualEntry>),
+				...(entry as InputOf<typeof addManualEntry>),
 				source: "form",
 			}),
 	},
 });
 
 export const deleteEntryMutation = mutationOptions({
-	mutationFn: (id: number) => deleteEntry({ data: { id } }),
+	mutationFn: async (id: number) => unwrap(await deleteEntry({ id })),
 	meta: { invalidates: [USAGE], event: "usage_entry_deleted" },
 });
 
 export const deleteMyUsageMutation = mutationOptions({
-	mutationFn: () => deleteMyUsage(),
+	mutationFn: async () => unwrap(await deleteMyUsage()),
 	meta: { invalidates: [USAGE], event: "usage_cleared" },
 });
 
 /** Changes no data on the site: the message is emailed. */
 export const sendContactMessageMutation = mutationOptions({
-	mutationFn: (message: DataOf<typeof sendContactMessage>) =>
-		sendContactMessage({ data: message }),
+	mutationFn: async (message: InputOf<typeof sendContactMessage>) =>
+		unwrap(await sendContactMessage(message)),
 	meta: { event: "contact_message_sent" },
 });
 
 /** Only carbon depends on the grid, and pages work that out from settings. */
 export const saveSettingsMutation = mutationOptions({
-	mutationFn: (settings: DataOf<typeof saveSettings>) =>
-		saveSettings({ data: settings }),
+	mutationFn: async (settings: InputOf<typeof saveSettings>) =>
+		unwrap(await saveSettings(settings)),
 	meta: { invalidates: [SETTINGS], event: "settings_saved" },
 });
 
 /** Only the wording of the insights depends on the role. */
 export const saveRoleMutation = mutationOptions({
-	mutationFn: (role: DataOf<typeof saveRole>["role"]) =>
-		saveRole({ data: { role } }),
+	mutationFn: async (role: InputOf<typeof saveRole>["role"]) =>
+		unwrap(await saveRole({ role })),
 	meta: {
 		invalidates: [SETTINGS],
 		event: "role_saved",
@@ -206,16 +206,16 @@ export const saveRoleMutation = mutationOptions({
 });
 
 export const createApiTokenMutation = mutationOptions({
-	mutationFn: (name: string) => createApiToken({ data: { name } }),
+	mutationFn: async (name: string) => unwrap(await createApiToken({ name })),
 	meta: { invalidates: [API_TOKENS], event: "api_token_created" },
 });
 
 export const revokeApiTokenMutation = mutationOptions({
-	mutationFn: (id: string) => revokeApiToken({ data: { id } }),
+	mutationFn: async (id: string) => unwrap(await revokeApiToken({ id })),
 	meta: { invalidates: [API_TOKENS], event: "api_token_revoked" },
 });
 
 export const disconnectGitHubMutation = mutationOptions({
-	mutationFn: () => disconnectGitHub(),
+	mutationFn: async () => unwrap(await disconnectGitHub()),
 	meta: { invalidates: [SIGN_IN_METHODS], event: "github_disconnected" },
 });
