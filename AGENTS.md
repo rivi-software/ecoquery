@@ -77,7 +77,7 @@ CSS:
 
 Deploys:
 
-- `npx alchemy deploy` without `--stage prod` deploys a separate copy with empty databases, at a workers.dev address. Only `--stage prod` touches the live site. Run `npx alchemy plan --stage prod` first and read it: a database listed as replaced would lose its data.
+- `npx alchemy deploy` without `--stage prod` deploys a separate copy with empty databases, at a workers.dev address. Only `--stage prod` touches the live site. Run `npx alchemy plan --stage prod` first and read it: a database listed as replaced would lose its data. The **Production plan** check runs it on every pull request and fails on a replacement or deletion.
 - A database's `jurisdiction` and `primaryLocationHint` can't change: Alchemy replaces the database instead. Production's names in `alchemy.run.ts` are how it finds the databases that hold the data, so don't rename them either.
 - Migrations run before code goes live while the old version still serves traffic: add tables and columns, and drop or rename only in a later change.
 - Never edit, rename or delete a migration in `drizzle/` or `drizzle-shard/` that has run anywhere: the deploy fails on rewritten history. Those folders hold only `.sql` files; drizzle-kit's snapshots live in `.drizzle/`, and `npm run db:generate` moves new SQL across.
