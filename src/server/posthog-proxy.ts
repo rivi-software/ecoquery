@@ -17,10 +17,15 @@ export const forwardToPostHog = async (request: Request): Promise<Response> => {
 	const host = url.pathname.startsWith("/ingest/static/")
 		? ASSET_HOST
 		: POSTHOG_API_HOST;
-	const target = new URL(
-		url.pathname.replace(INGEST_PREFIX, "") + url.search,
-		`https://${host}`
-	);
+	// Set the path on a fixed origin rather than resolving it as a URL: a path
+	// like //example.com/ would otherwise replace PostHog's host, turning the
+	// proxy into an open one.
+	const target = new URL(`https://${host}`);
+	target.pathname = url.pathname.replace(INGEST_PREFIX, "");
+	target.search = url.search;
+	if (target.host !== host) {
+		return new Response(null, { status: 400 });
+	}
 
 	const headers = new Headers(request.headers);
 	headers.delete("cookie");
