@@ -117,13 +117,10 @@ export const Website = Cloudflare.Website.Nextjs(
 				USAGE_SHARD_1: UsageShard1,
 				USAGE_SHARD_2: UsageShard2,
 				USAGE_SHARD_3: UsageShard3,
-				// Better Auth checks request origins against this. Other deployed
-				// stages set it to their own address.
-				BETTER_AUTH_URL: production
-					? PRODUCTION_URL
-					: Config.String("BETTER_AUTH_URL").pipe(
-							Config.withDefault(`http://localhost:${DEV_PORT}`)
-						),
+				// Better Auth checks request origins against this. Every other
+				// stage gets the address it is served at: its workers.dev address
+				// when deployed, http://localhost:3000 under `npm run dev`.
+				BETTER_AUTH_URL: production ? PRODUCTION_URL : Cloudflare.Worker.URL,
 				// Sends password-reset email and contact form messages through
 				// Cloudflare Email Service.
 				EMAIL: Cloudflare.Email.SendEmail("EMAIL", {
