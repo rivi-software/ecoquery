@@ -215,7 +215,7 @@ The MCP endpoint reports to [PostHog MCP Analytics](https://posthog.com/docs/mcp
 ## Checks
 
 ```bash
-npm test          # unit tests for the estimation maths, month helpers, imports and exports, MCP, the CLI (export parsing, zip reading), which writes refresh which queries, and what analytics sends
+npm test          # unit tests for the estimation maths, month helpers, imports and exports, MCP, the CLI (export parsing, zip reading), which writes refresh which queries, and what analytics sends, plus fuzz tests (`src/fuzz.test.ts`, fast-check) that throw random input at the PostHog proxy, API tokens, MCP bodies and search parameters
 npm run typecheck
 npm run check     # Oxlint + Oxfmt (ultracite check)
 npm run build
