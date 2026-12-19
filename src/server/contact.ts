@@ -1,8 +1,6 @@
-import { createServerFn } from "@tanstack/react-start";
-import { getRequestHeaders } from "@tanstack/react-start/server";
-import { env } from "cloudflare:workers";
+"use server";
 
-import type { ContactMessage } from "#/lib/contact";
+import type { ContactMessage, ContactMessageInput } from "#/lib/contact";
 import {
 	contactEmail,
 	contactMessageSchema,
@@ -17,26 +15,24 @@ import { ExpectedError } from "#/lib/expected-error";
 import { sendToSupsys } from "#/lib/supsys";
 import { verifyTurnstile } from "#/lib/turnstile";
 
+import { runAction } from "./action";
+import { cf } from "./cloudflare";
 import { reportServerError } from "./error-reporting";
-import { limitContactMessages } from "./rate-limit";
+import { limitContactMessages, visitorIp } from "./session";
 
 /**
  * The hostname the site is served from here: localhost in development,
  * ecoquery.eu in production. Turnstile tokens must have been made on it.
  */
-const SITE_HOSTNAME = new URL(env.BETTER_AUTH_URL).hostname;
-
-/** The visitor's IP address, as Cloudflare saw it. */
-const visitorIp = () =>
-	getRequestHeaders().get("cf-connecting-ip") ?? undefined;
+const siteHostname = () => new URL(cf().BETTER_AUTH_URL).hostname;
 
 /** Throws what the visitor should be told unless the form's Turnstile token checks out. */
 const requireHuman = async (token: string) => {
 	const verdict = await verifyTurnstile({
-		secret: env.TURNSTILE_SECRET,
+		secret: cf().TURNSTILE_SECRET,
 		token,
-		remoteIp: visitorIp(),
-		expected: { action: CONTACT_TURNSTILE.action, hostname: SITE_HOSTNAME },
+		remoteIp: await visitorIp(),
+		expected: { action: CONTACT_TURNSTILE.action, hostname: siteHostname() },
 	});
 	if (verdict.outcome === "unavailable") {
 		reportServerError(verdict.error);
@@ -55,14 +51,14 @@ const requireHuman = async (token: string) => {
  * development), or when Supsys is down or refuses it.
  */
 const handedToSupsys = async (message: ContactMessage): Promise<boolean> => {
-	const token = env.SUPSYS_FORMS_TOKEN.trim();
+	const token = (cf().SUPSYS_FORMS_TOKEN ?? "").trim();
 	if (!(CONTACT_TOPICS[message.topic].viaForms && token)) {
 		return false;
 	}
 	try {
 		await sendToSupsys({
 			token,
-			submission: supsysSubmission(message, visitorIp()),
+			submission: supsysSubmission(message, await visitorIp()),
 		});
 		return true;
 	} catch (error) {
@@ -78,16 +74,16 @@ const handedToSupsys = async (message: ContactMessage): Promise<boolean> => {
  * email to the topic's inbox, which Supsys also receives. Nothing is kept in
  * this site's database.
  */
-export const sendContactMessage = createServerFn({ method: "POST" })
-	.middleware([limitContactMessages])
-	.validator(contactMessageSchema)
-	.handler(async ({ data }) => {
+export const sendContactMessage = async (input: ContactMessageInput) =>
+	await runAction(async () => {
+		await limitContactMessages();
+		const data = contactMessageSchema.parse(input);
 		await requireHuman(data.turnstileToken);
 		if (await handedToSupsys(data)) {
 			return;
 		}
 		try {
-			await env.EMAIL.send(contactEmail(data));
+			await cf().EMAIL.send(contactEmail(data));
 		} catch (error) {
 			// The visitor sees what to do instead; the failure itself is a fault
 			reportServerError(error);

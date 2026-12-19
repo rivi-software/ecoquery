@@ -1,7 +1,9 @@
-import { Link } from "@tanstack/react-router";
+"use client";
+
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useState } from "react";
 
+import { Link } from "#/components/link";
 import { chooseRecordings, recordingsChoice } from "#/lib/analytics";
 
 type Choice = Awaited<ReturnType<typeof recordingsChoice>>;
@@ -56,7 +58,7 @@ export const RecordingsBanner = () => {
 			</h2>
 			<p className="text-ink-soft m-0 text-sm">
 				{WHAT_IS_RECORDED} Saying yes stores a cookie.{" "}
-				<Link className="link" to="/privacy">
+				<Link className="link" href="/privacy">
 					What&apos;s stored
 				</Link>
 			</p>

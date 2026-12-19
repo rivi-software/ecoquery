@@ -1,4 +1,5 @@
-import { createServerFn } from "@tanstack/react-start";
+"use server";
+
 import { and, count, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 
@@ -7,16 +8,16 @@ import { apiToken } from "#/db/schema";
 import { generateToken, hashToken, tokenPrefix } from "#/lib/api-token";
 import { ExpectedError } from "#/lib/expected-error";
 
-import { requireUser } from "./auth";
-import { limitWrites } from "./rate-limit";
+import { runAction } from "./action";
+import { limitWrites, requireUser } from "./session";
 
 /** Enough for every machine and agent someone might use */
 const MAX_TOKENS_PER_USER = 20;
 
-export const listApiTokens = createServerFn({ method: "GET" })
-	.middleware([requireUser])
-	.handler(({ context }) =>
-		db
+export const listApiTokens = async () =>
+	await runAction(async () => {
+		const context = await requireUser();
+		return db
 			.select({
 				id: apiToken.id,
 				name: apiToken.name,
@@ -26,17 +27,23 @@ export const listApiTokens = createServerFn({ method: "GET" })
 			})
 			.from(apiToken)
 			.where(eq(apiToken.userId, context.userId))
-			.orderBy(desc(apiToken.createdAt))
-	);
+			.orderBy(desc(apiToken.createdAt));
+	});
+
+const createApiTokenSchema = z.object({
+	name: z.string().trim().min(1).max(60),
+});
 
 /**
  * Makes a token and returns it, with its id so the setup wizard can watch for
  * its first use. This is the only time the token is readable.
  */
-export const createApiToken = createServerFn({ method: "POST" })
-	.middleware([limitWrites])
-	.validator(z.object({ name: z.string().trim().min(1).max(60) }))
-	.handler(async ({ context, data }) => {
+export const createApiToken = async (
+	input: z.input<typeof createApiTokenSchema>
+) =>
+	await runAction(async () => {
+		const context = await limitWrites();
+		const data = createApiTokenSchema.parse(input);
 		const [{ tokens }] = await db
 			.select({ tokens: count() })
 			.from(apiToken)
@@ -58,10 +65,14 @@ export const createApiToken = createServerFn({ method: "POST" })
 		return { id, token };
 	});
 
-export const revokeApiToken = createServerFn({ method: "POST" })
-	.middleware([limitWrites])
-	.validator(z.object({ id: z.string().uuid() }))
-	.handler(async ({ context, data }) => {
+const revokeApiTokenSchema = z.object({ id: z.string().uuid() });
+
+export const revokeApiToken = async (
+	input: z.input<typeof revokeApiTokenSchema>
+) =>
+	await runAction(async () => {
+		const context = await limitWrites();
+		const data = revokeApiTokenSchema.parse(input);
 		await db
 			.delete(apiToken)
 			.where(

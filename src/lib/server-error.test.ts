@@ -1,40 +1,38 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { ExpectedError, isReportable } from "./expected-error";
 import {
-	createErrorAdapter,
+	failed,
 	isServerErrorCopy,
 	ServerError,
+	UNEXPECTED_MESSAGE,
+	unwrap,
 } from "./server-error";
 
 describe("errors crossing from server to browser", () => {
-	it("reports the original on the way out and sends only the message", () => {
-		const report = vi.fn<(error: Error) => void>();
-		const adapter = createErrorAdapter(report);
-		const original = new TypeError("D1 went away");
+	it("keeps the message of an error meant for the person", () => {
+		expect(failed(new ExpectedError("Unauthorized"))).toStrictEqual({
+			ok: false,
+			message: "Unauthorized",
+		});
+	});
 
-		expect(adapter.test(original)).toBeTruthy();
-		const sent = adapter.toSerializable(original);
+	it("says only that something went wrong for a bug", () => {
+		const sent = failed(new TypeError("D1 went away"));
 
-		expect(report).toHaveBeenCalledWith(original);
-		expect(sent).toStrictEqual({ message: "D1 went away" });
-		expect(JSON.stringify(sent)).not.toContain("at ");
+		expect(sent).toStrictEqual({ ok: false, message: UNEXPECTED_MESSAGE });
+		expect(JSON.stringify(sent)).not.toContain("D1");
 	});
 
 	it("arrives in the browser as a ServerError with the same message", () => {
-		const adapter = createErrorAdapter(vi.fn());
-		const received = adapter.fromSerializable({ message: "Unauthorized" });
+		const sent = failed(new ExpectedError("Unauthorized"));
 
-		expect(received).toBeInstanceOf(ServerError);
-		expect(received).toBeInstanceOf(Error);
-		expect(received.name).toBe("ServerError");
-		expect(received.message).toBe("Unauthorized");
+		expect(() => unwrap(sent)).toThrow(ServerError);
+		expect(() => unwrap(sent)).toThrow("Unauthorized");
 	});
 
-	it("leaves values that are not errors to other serializers", () => {
-		const adapter = createErrorAdapter(vi.fn());
-		expect(adapter.test({ message: "not an error" })).toBeFalsy();
-		expect(adapter.test("boom")).toBeFalsy();
+	it("hands over the data of an action that worked", () => {
+		expect(unwrap({ ok: true, data: { id: 1 } })).toStrictEqual({ id: 1 });
 	});
 });
 

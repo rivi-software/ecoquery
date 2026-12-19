@@ -1,4 +1,5 @@
-import { createServerFn } from "@tanstack/react-start";
+"use server";
+
 import { and, desc, eq, getTableColumns, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 
@@ -12,9 +13,10 @@ import {
 } from "#/lib/impact";
 import { normaliseModelId } from "#/lib/models";
 import { ROLE_KEYS } from "#/lib/role";
+import { DEFAULT_SETTINGS } from "#/lib/settings";
 
-import { requireUser } from "./auth";
-import { limitWrites } from "./rate-limit";
+import { runAction } from "./action";
+import { limitWrites, requireUser } from "./session";
 import { energyWh } from "./usage-energy";
 
 const kindSchema = z.enum(
@@ -34,9 +36,9 @@ const entryColumns = { ...getTableColumns(usageEntry), energyWh };
 /** The part of a group's count that agents logged. */
 const agentCount = sql<number>`sum(case when ${usageEntry.source} = 'agent' then ${usageEntry.count} else 0 end)`;
 
-export const getDashboard = createServerFn({ method: "GET" })
-	.middleware([requireUser])
-	.handler(async ({ context }) => {
+export const getDashboard = async () =>
+	await runAction(async () => {
+		const context = await requireUser();
 		const db = usageDb(context.shard);
 		const { userId } = context;
 		const mine = eq(usageEntry.userId, userId);
@@ -113,19 +115,21 @@ export const getDashboard = createServerFn({ method: "GET" })
 		};
 	});
 
-export const addManualEntry = createServerFn({ method: "POST" })
-	.middleware([limitWrites])
-	.validator(
-		z.object({
-			date: dateSchema,
-			tool: z.string().trim().min(1).max(60),
-			kind: kindSchema,
-			model: modelSchema,
-			count: z.number().int().min(1).max(100_000),
-			note: z.string().trim().max(200).optional(),
-		})
-	)
-	.handler(async ({ context, data }) => {
+const addManualEntrySchema = z.object({
+	date: dateSchema,
+	tool: z.string().trim().min(1).max(60),
+	kind: kindSchema,
+	model: modelSchema,
+	count: z.number().int().min(1).max(100_000),
+	note: z.string().trim().max(200).optional(),
+});
+
+export const addManualEntry = async (
+	input: z.input<typeof addManualEntrySchema>
+) =>
+	await runAction(async () => {
+		const context = await limitWrites();
+		const data = addManualEntrySchema.parse(input);
 		const db = usageDb(context.shard);
 		await db.insert(usageEntry).values({
 			userId: context.userId,
@@ -140,10 +144,12 @@ export const addManualEntry = createServerFn({ method: "POST" })
 		});
 	});
 
-export const deleteEntry = createServerFn({ method: "POST" })
-	.middleware([limitWrites])
-	.validator(z.object({ id: z.number().int() }))
-	.handler(async ({ context, data }) => {
+const deleteEntrySchema = z.object({ id: z.number().int() });
+
+export const deleteEntry = async (input: z.input<typeof deleteEntrySchema>) =>
+	await runAction(async () => {
+		const context = await limitWrites();
+		const data = deleteEntrySchema.parse(input);
 		const db = usageDb(context.shard);
 		await db
 			.delete(usageEntry)
@@ -152,21 +158,9 @@ export const deleteEntry = createServerFn({ method: "POST" })
 			);
 	});
 
-/** What a user without saved settings gets. */
-export const DEFAULT_SETTINGS = {
-	grid: DEFAULT_GRID,
-	monthlyBudgetWh: null,
-	role: null,
-} as {
-	grid: string;
-	monthlyBudgetWh: number | null;
-	/** What they mainly use AI for (src/lib/role.ts), once they say */
-	role: string | null;
-};
-
-export const getSettings = createServerFn({ method: "GET" })
-	.middleware([requireUser])
-	.handler(async ({ context }) => {
+export const getSettings = async () =>
+	await runAction(async () => {
+		const context = await requireUser();
 		const db = usageDb(context.shard);
 		const [row] = await db
 			.select({
@@ -179,15 +173,15 @@ export const getSettings = createServerFn({ method: "GET" })
 		return row ?? DEFAULT_SETTINGS;
 	});
 
-export const saveSettings = createServerFn({ method: "POST" })
-	.middleware([limitWrites])
-	.validator(
-		z.object({
-			grid: z.enum(Object.keys(GRIDS) as [keyof typeof GRIDS]),
-			monthlyBudgetWh: z.number().positive().max(10_000_000).nullable(),
-		})
-	)
-	.handler(async ({ context, data }) => {
+const saveSettingsSchema = z.object({
+	grid: z.enum(Object.keys(GRIDS) as [keyof typeof GRIDS]),
+	monthlyBudgetWh: z.number().positive().max(10_000_000).nullable(),
+});
+
+export const saveSettings = async (input: z.input<typeof saveSettingsSchema>) =>
+	await runAction(async () => {
+		const context = await limitWrites();
+		const data = saveSettingsSchema.parse(input);
 		const db = usageDb(context.shard);
 		await db
 			.insert(userSettings)
@@ -195,14 +189,16 @@ export const saveSettings = createServerFn({ method: "POST" })
 			.onConflictDoUpdate({ target: userSettings.userId, set: data });
 	});
 
+const saveRoleSchema = z.object({ role: z.enum(ROLE_KEYS).nullable() });
+
 /**
  * Saves what the user mainly uses AI for, or null to have it worked out from
  * their usage again. On its own, so it never overwrites the estimates.
  */
-export const saveRole = createServerFn({ method: "POST" })
-	.middleware([limitWrites])
-	.validator(z.object({ role: z.enum(ROLE_KEYS).nullable() }))
-	.handler(async ({ context, data }) => {
+export const saveRole = async (input: z.input<typeof saveRoleSchema>) =>
+	await runAction(async () => {
+		const context = await limitWrites();
+		const data = saveRoleSchema.parse(input);
 		const db = usageDb(context.shard);
 		await db
 			.insert(userSettings)
@@ -216,16 +212,16 @@ export const saveRole = createServerFn({ method: "POST" })
 
 const PAGE_SIZE = 25;
 
+const getHistorySchema = z.object({
+	page: z.number().int().min(1).max(10_000),
+	tool: z.string().max(60).optional(),
+});
+
 /** Entries logged by hand or by an agent, newest first, one page at a time. */
-export const getHistory = createServerFn({ method: "GET" })
-	.middleware([requireUser])
-	.validator(
-		z.object({
-			page: z.number().int().min(1).max(10_000),
-			tool: z.string().max(60).optional(),
-		})
-	)
-	.handler(async ({ context, data }) => {
+export const getHistory = async (input: z.input<typeof getHistorySchema>) =>
+	await runAction(async () => {
+		const context = await requireUser();
+		const data = getHistorySchema.parse(input);
 		const db = usageDb(context.shard);
 		const mine = and(
 			eq(usageEntry.userId, context.userId),
@@ -265,9 +261,9 @@ export const getHistory = createServerFn({ method: "GET" })
 	});
 
 /** Removes all usage data but keeps the account. */
-export const deleteMyUsage = createServerFn({ method: "POST" })
-	.middleware([limitWrites])
-	.handler(async ({ context }) => {
+export const deleteMyUsage = async () =>
+	await runAction(async () => {
+		const context = await limitWrites();
 		const db = usageDb(context.shard);
 		await db.batch([
 			db.delete(usageEntry).where(eq(usageEntry.userId, context.userId)),

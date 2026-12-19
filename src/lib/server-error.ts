@@ -1,4 +1,12 @@
-import { createSerializationAdapter } from "@tanstack/react-router";
+import { ExpectedError } from "#/lib/expected-error";
+
+/*
+ * How errors cross from server actions to the browser. An action never
+ * throws to the browser: Next.js would replace the message with a generic one
+ * in production, so the page couldn't tell someone to sign in again or to wait
+ * out a rate limit. It returns an ActionResult instead (src/server/action.ts),
+ * and the browser turns a failed one back into an error with `unwrap`.
+ */
 
 /**
  * The browser's copy of an error the server threw. Only the message crosses,
@@ -9,24 +17,42 @@ export class ServerError extends Error {
 	override name = "ServerError";
 }
 
+/** What a server action sends back: its data, or what to tell the person. */
+export type ActionResult<TData> =
+	| { data: TData; ok: true }
+	| { message: string; ok: false };
+
+/** The data a server action answers with when it works. */
+export type ActionData<TAction extends (...args: never[]) => unknown> =
+	Awaited<ReturnType<TAction>> extends ActionResult<infer TData>
+		? TData
+		: never;
+
+/** Shown for errors that are bugs, whose own message could say too much. */
+export const UNEXPECTED_MESSAGE =
+	"Something went wrong on our side. Try again in a moment.";
+
 /**
- * Carries errors from the server to the browser, for server-rendered pages and
- * server function calls alike. Like TanStack's default it sends only the
- * message. On the way out the server reports the original, which still has
- * its real stack; in the browser it arrives as a ServerError, so the browser
- * knows not to report it again.
+ * The result for an action that threw. Errors meant for the person
+ * (ExpectedError) keep their message; anything else is a bug, and only says
+ * that something went wrong.
  */
-export const createErrorAdapter = (report: (error: Error) => void) =>
-	createSerializationAdapter({
-		key: "ecoquery-error",
-		test: (value: unknown): value is Error => value instanceof Error,
-		toSerializable: (error) => {
-			report(error);
-			return { message: error.message };
-		},
-		fromSerializable: ({ message }: { message: string }) =>
-			new ServerError(message),
-	});
+export const failed = (error: unknown): ActionResult<never> => ({
+	ok: false,
+	message: error instanceof ExpectedError ? error.message : UNEXPECTED_MESSAGE,
+});
+
+/**
+ * An action's data, or its failure thrown as a ServerError, so queries and
+ * mutations handle it like any other error and the browser knows not to
+ * report it again.
+ */
+export const unwrap = <TData>(result: ActionResult<TData>): TData => {
+	if (result.ok) {
+		return result.data;
+	}
+	throw new ServerError(result.message);
+};
 
 /** Whether a PostHog event is the browser's copy of an error the server reported. */
 export const isServerErrorCopy = (event: {

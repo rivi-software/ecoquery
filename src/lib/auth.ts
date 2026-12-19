@@ -1,7 +1,6 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { tanstackStartCookies } from "better-auth/tanstack-start";
-import { env, waitUntil } from "cloudflare:workers";
+import { nextCookies } from "better-auth/next-js";
 
 import { db } from "#/db";
 import * as schema from "#/db/schema";
@@ -12,6 +11,7 @@ import {
 	refuseUnverifiedEmail,
 } from "#/lib/oauth-accounts";
 import { OPERATOR } from "#/lib/site";
+import { cf, waitUntil } from "#/server/cloudflare";
 
 const FROM = { name: "EcoQuery", email: "no-reply@ecoquery.eu" };
 
@@ -47,7 +47,7 @@ const escapeHtml = (value: string) =>
 /** Sends a password reset link. A failure is logged, never shown. */
 const sendResetEmail = async (to: string, name: string, url: string) => {
 	try {
-		await env.EMAIL.send({
+		await cf().EMAIL.send({
 			from: FROM,
 			to,
 			subject: "Reset your EcoQuery password",
@@ -58,115 +58,133 @@ const sendResetEmail = async (to: string, name: string, url: string) => {
 	}
 };
 
-export const auth = betterAuth({
-	baseURL: env.BETTER_AUTH_URL,
-	secret: env.BETTER_AUTH_SECRET,
-	database: drizzleAdapter(db, {
-		provider: "sqlite",
-		schema: {
-			user: schema.user,
-			session: schema.session,
-			account: schema.account,
-			verification: schema.verification,
-			rateLimit: schema.rateLimit,
+const createAuth = () => {
+	const env = cf();
+	return betterAuth({
+		baseURL: env.BETTER_AUTH_URL,
+		secret: env.BETTER_AUTH_SECRET,
+		database: drizzleAdapter(db, {
+			provider: "sqlite",
+			schema: {
+				user: schema.user,
+				session: schema.session,
+				account: schema.account,
+				verification: schema.verification,
+				rateLimit: schema.rateLimit,
+			},
+		}),
+		session: {
+			// Every page load checks the session (src/app/layout.tsx) and so does
+			// every signed-in server action. A signed cookie answers those for five
+			// minutes instead of two D1 reads each time. The cost: a session revoked on
+			// another device keeps working there for up to five minutes.
+			cookieCache: { enabled: true, maxAge: SESSION_COOKIE_CACHE_SECONDS },
 		},
-	}),
-	session: {
-		// Every page load checks the session (src/routes/__root.tsx) and so does
-		// every signed-in server function. A signed cookie answers those for five
-		// minutes instead of two D1 reads each time. The cost: a session revoked on
-		// another device keeps working there for up to five minutes.
-		cookieCache: { enabled: true, maxAge: SESSION_COOKIE_CACHE_SECONDS },
-	},
-	user: {
-		validateUserInfo: refuseUnverifiedEmail,
-		additionalFields: {
-			// Set on sign-up below; users can't choose it.
-			shard: { type: "number", required: false, input: false },
-			// Settings → Privacy: keeps this person's analytics anonymous
-			// (src/lib/analytics.ts). Changed with updateUser.
-			analyticsAnonymous: {
-				type: "boolean",
-				required: false,
-				defaultValue: false,
-				input: true,
+		user: {
+			validateUserInfo: refuseUnverifiedEmail,
+			additionalFields: {
+				// Set on sign-up below; users can't choose it.
+				shard: { type: "number", required: false, input: false },
+				// Settings → Privacy: keeps this person's analytics anonymous
+				// (src/lib/analytics.ts). Changed with updateUser.
+				analyticsAnonymous: {
+					type: "boolean",
+					required: false,
+					defaultValue: false,
+					input: true,
+				},
+			},
+			// Lets signed-in users delete their own account from Settings
+			deleteUser: {
+				enabled: true,
+				// Shard databases have no user table to cascade from, so the usage
+				// data goes first. If this fails, the account isn't deleted either.
+				beforeDelete: (user) => deleteUsageData(user.id),
 			},
 		},
-		// Lets signed-in users delete their own account from Settings
-		deleteUser: {
-			enabled: true,
-			// Shard databases have no user table to cascade from, so the usage
-			// data goes first. If this fails, the account isn't deleted either.
-			beforeDelete: (user) => deleteUsageData(user.id),
+		databaseHooks: {
+			user: {
+				create: {
+					// Spread new users across the usage shards.
+					before: (user) =>
+						Promise.resolve({ data: { ...user, shard: shardForNewUser() } }),
+				},
+			},
+			account: {
+				create: { before: () => Promise.resolve({ data: NO_PROVIDER_TOKENS }) },
+				update: { before: () => Promise.resolve({ data: NO_PROVIDER_TOKENS }) },
+			},
 		},
-	},
-	databaseHooks: {
-		user: {
-			create: {
-				// Spread new users across the usage shards.
-				before: (user) =>
-					Promise.resolve({ data: { ...user, shard: shardForNewUser() } }),
+		socialProviders: {
+			// The callback URL is BETTER_AUTH_URL + /api/auth/callback/github, so
+			// local development needs a GitHub OAuth app of its own (README.md).
+			github: {
+				clientId: env.GITHUB_CLIENT_ID,
+				clientSecret: env.GITHUB_CLIENT_SECRET,
+				// Nothing shows the avatar, so its address isn't kept.
+				mapProfileToUser: () => ({ image: undefined }),
 			},
 		},
 		account: {
-			create: { before: () => Promise.resolve({ data: NO_PROVIDER_TOKENS }) },
-			update: { before: () => Promise.resolve({ data: NO_PROVIDER_TOKENS }) },
+			// Signing in again would only rewrite the tokens the hooks above drop.
+			updateAccountOnSignIn: false,
+			// Signing in with GitHub never joins an account that already has its
+			// email address: sign-ups here don't verify email, so whoever made that
+			// account may not own the address. Signed-in users connect GitHub from
+			// Settings instead, and GitHub's verified email must match the account's.
+			accountLinking: { disableImplicitLinking: true },
 		},
-	},
-	socialProviders: {
-		// The callback URL is BETTER_AUTH_URL + /api/auth/callback/github, so
-		// local development needs a GitHub OAuth app of its own (README.md).
-		github: {
-			clientId: env.GITHUB_CLIENT_ID,
-			clientSecret: env.GITHUB_CLIENT_SECRET,
-			// Nothing shows the avatar, so its address isn't kept.
-			mapProfileToUser: () => ({ image: undefined }),
+		// Where a GitHub sign-in that can't continue (an expired or tampered
+		// state, say) ends up, with ?error=. Each button names its own page too.
+		onAPIError: { errorURL: "/login" },
+		emailAndPassword: {
+			enabled: true,
+			minPasswordLength: 8,
+			resetPasswordTokenExpiresIn: 60 * 60,
+			revokeSessionsOnPasswordReset: true,
+			sendResetPassword: ({ user, url }) => {
+				// Sent in the background so the response takes the same time whether
+				// or not the address has an account.
+				waitUntil(sendResetEmail(user.email, user.name, url));
+				return Promise.resolve();
+			},
 		},
-	},
-	account: {
-		// Signing in again would only rewrite the tokens the hooks above drop.
-		updateAccountOnSignIn: false,
-		// Signing in with GitHub never joins an account that already has its
-		// email address: sign-ups here don't verify email, so whoever made that
-		// account may not own the address. Signed-in users connect GitHub from
-		// Settings instead, and GitHub's verified email must match the account's.
-		accountLinking: { disableImplicitLinking: true },
-	},
-	// Where a GitHub sign-in that can't continue (an expired or tampered
-	// state, say) ends up, with ?error=. Each button names its own page too.
-	onAPIError: { errorURL: "/login" },
-	emailAndPassword: {
-		enabled: true,
-		minPasswordLength: 8,
-		resetPasswordTokenExpiresIn: 60 * 60,
-		revokeSessionsOnPasswordReset: true,
-		sendResetPassword: ({ user, url }) => {
-			// Sent in the background so the response takes the same time whether
-			// or not the address has an account.
-			waitUntil(sendResetEmail(user.email, user.name, url));
-			return Promise.resolve();
+		// Counted in D1 so limits hold across every Worker instance. The rules
+		// cover anything that checks a password or sends email; keys are per IP.
+		rateLimit: {
+			enabled: true,
+			storage: "database",
+			window: 60,
+			max: 100,
+			customRules: {
+				"/sign-in/email": { window: 60, max: 10 },
+				"/sign-up/email": { window: 60, max: 5 },
+				"/request-password-reset": { window: 300, max: 3 },
+				"/reset-password": { window: 60, max: 10 },
+				"/change-password": { window: 60, max: 10 },
+				"/delete-user": { window: 60, max: 10 },
+			},
 		},
-	},
-	// Counted in D1 so limits hold across every Worker instance. The rules
-	// cover anything that checks a password or sends email; keys are per IP.
-	rateLimit: {
-		enabled: true,
-		storage: "database",
-		window: 60,
-		max: 100,
-		customRules: {
-			"/sign-in/email": { window: 60, max: 10 },
-			"/sign-up/email": { window: 60, max: 5 },
-			"/request-password-reset": { window: 300, max: 3 },
-			"/reset-password": { window: 60, max: 10 },
-			"/change-password": { window: 60, max: 10 },
-			"/delete-user": { window: 60, max: 10 },
+		advanced: {
+			// Behind Cloudflare the visitor's address is in this header.
+			ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] },
 		},
-	},
-	advanced: {
-		// Behind Cloudflare the visitor's address is in this header.
-		ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] },
-	},
-	// tanstackStartCookies must be the last plugin
-	plugins: [tanstackStartCookies()],
-});
+		// Lets sign-in calls made from server code set their cookies.
+		// nextCookies must be the last plugin
+		plugins: [nextCookies()],
+	});
+};
+
+/** Better Auth as configured above, with the server's extra user fields. */
+export type Auth = ReturnType<typeof createAuth>;
+
+let instance: Auth | undefined;
+
+/**
+ * Better Auth, made on first use: its settings come from the Worker's
+ * bindings, which can't be read while this module loads.
+ */
+export const auth = (): Auth => {
+	instance ??= createAuth();
+	return instance;
+};

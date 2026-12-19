@@ -1,12 +1,15 @@
-import { getRequest } from "@tanstack/react-start/server";
-import { waitUntil } from "cloudflare:workers";
+import { headers } from "next/headers";
 
 import { POSTHOG_KEY } from "#/lib/analytics";
 import type { Audience } from "#/lib/audience";
 import { requestAudience } from "#/lib/audience";
 import { isReportable } from "#/lib/expected-error";
+import { isDev, release } from "#/lib/release";
+import { REQUEST_URL_HEADER } from "#/lib/request-url";
 import { SITE_URL } from "#/lib/site";
 import { POSTHOG_API_HOST } from "#/server/posthog-proxy";
+
+import { waitUntil } from "./cloudflare";
 
 /** Errors already sent, so one that passes several hooks is reported once. */
 const reported = new WeakSet<Error>();
@@ -20,21 +23,31 @@ interface ReportProperties {
 	release: string;
 }
 
-/** What the report says about the request the error happened in, if any. */
-const reportProperties = (): ReportProperties => {
-	const release = import.meta.env.VITE_RELEASE;
+/** The current request's headers, or undefined outside a request. */
+const currentHeaders = async (): Promise<Headers | undefined> => {
 	try {
-		const request = getRequest();
-		const { origin, pathname } = new URL(request.url);
-		return {
-			$current_url: `${origin}${pathname}`,
-			audience: requestAudience(request.headers),
-			release,
-		};
+		return await headers();
 	} catch {
-		// Not inside a request
-		return { release };
+		return undefined;
 	}
+};
+
+/**
+ * What the report says about the request the error happened in, if any.
+ * Pass the request's headers where Next.js hands them over; elsewhere they
+ * are read from the request being handled.
+ */
+const reportProperties = async (given?: Headers): Promise<ReportProperties> => {
+	const requestHeaders = given ?? (await currentHeaders());
+	if (!requestHeaders) {
+		// Not inside a request
+		return { release: release() };
+	}
+	return {
+		$current_url: requestHeaders.get(REQUEST_URL_HEADER) ?? undefined,
+		audience: requestAudience(requestHeaders),
+		release: release(),
+	};
 };
 
 /**
@@ -50,23 +63,30 @@ const onLiveSite = ({ $current_url: url }: ReportProperties): boolean =>
  * Reports an error the Worker ran into to PostHog's EU region, with its real
  * stack. Anonymous like the browser's events: no person profile and no IP
  * lookup. Sent after the response through waitUntil, so it never slows a
- * request. Skipped under `vite dev`, where errors show in the terminal, and
+ * request. Skipped under `npm run dev`, where errors show in the terminal, and
  * off the live site.
  */
-export const reportServerError = (error: unknown): void => {
+export const reportServerError = (
+	error: unknown,
+	requestHeaders?: Headers
+): void => {
 	if (!isReportable(error) || reported.has(error)) {
 		return;
 	}
 	reported.add(error);
-	if (import.meta.env.DEV) {
+	if (isDev()) {
+		// Server actions catch their errors (src/server/action.ts), so nothing
+		// else would show this one.
+		console.error(error);
 		return;
 	}
-	// Read now, while the request is still in scope
-	const properties = reportProperties();
-	if (!onLiveSite(properties)) {
-		return;
-	}
+	// Started now, while the request is still in scope
+	const reading = reportProperties(requestHeaders);
 	const send = async () => {
+		const properties = await reading;
+		if (!onLiveSite(properties)) {
+			return;
+		}
 		// Loaded on first use: about 500 kB the Worker needn't parse at startup
 		const { PostHog } = await import("posthog-node");
 		// One client per report, as PostHog advises for Workers: nothing is shared

@@ -1,6 +1,5 @@
-import { Link } from "@tanstack/react-router";
-
 import { HillsScene } from "#/components/dither-scene";
+import { Link } from "#/components/link";
 import type { PixelIconName } from "#/components/pixel-icon";
 import { PixelIcon } from "#/components/pixel-icon";
 
@@ -90,7 +89,7 @@ export const FormAlert = ({ children }: { children: React.ReactNode }) => (
 
 /** The link on the password label's line, back to the reset flow. */
 export const ForgotPasswordLink = () => (
-	<Link className="link tracking-normal normal-case" to="/forgot-password">
+	<Link className="link tracking-normal normal-case" href="/forgot-password">
 		Forgot password?
 	</Link>
 );

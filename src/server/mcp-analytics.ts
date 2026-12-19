@@ -16,17 +16,19 @@
  * and the client's name and version, as the client gave them.
  */
 import type { PostHogMCP } from "@posthog/mcp";
-import { waitUntil } from "cloudflare:workers";
 import { ZodError } from "zod";
 
 import { POSTHOG_KEY } from "#/lib/analytics";
 import { ExpectedError } from "#/lib/expected-error";
 import type { McpObserver } from "#/lib/mcp";
 import { SERVER_INFO } from "#/lib/mcp";
+import { isDev } from "#/lib/release";
 import type { AgentUser } from "#/server/agent";
 import { ApiError } from "#/server/agent";
 import { reportServerError } from "#/server/error-reporting";
 import { POSTHOG_API_HOST } from "#/server/posthog-proxy";
+
+import { waitUntil } from "./cloudflare";
 
 /** Loaded on first use, like posthog-node in src/server/error-reporting.ts. */
 const loadSdk = () => import("@posthog/mcp");
@@ -59,13 +61,13 @@ const isBug = (error: unknown): error is Error =>
 
 /**
  * Sends an event after the response, with a client of its own, as PostHog
- * advises for Workers. Skipped under `vite dev`, like the other analytics.
+ * advises for Workers. Skipped under `npm run dev`, like the other analytics.
  */
 const send = (
 	capture: (posthog: PostHogMCP, sdk: Sdk) => void,
 	{ withBug = false } = {}
 ): void => {
-	if (import.meta.env.DEV) {
+	if (isDev()) {
 		return;
 	}
 	const sending = async () => {

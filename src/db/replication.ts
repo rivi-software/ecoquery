@@ -4,7 +4,9 @@ import { AsyncLocalStorage } from "node:async_hooks";
  * D1 read replication through the Sessions API.
  *
  * Each request gets its own D1 session per database, so reads can be answered
- * by a nearby replica. The session's bookmark travels between requests in a
+ * by a nearby replica. Next.js has no one place that wraps a whole request, so
+ * the sessions start where the request first reads data: server actions, the
+ * API and sign-in routes, and each page's own loading (src/server/d1-sessions.ts). The session's bookmark travels between requests in a
  * cookie, so a visitor's reads are never older than their last write: after
  * saving an entry, the next page shows it even if a replica is a little behind.
  *
@@ -25,32 +27,18 @@ interface OpenSession {
 }
 
 interface RequestSessions {
-	cookies: Map<string, string>;
+	cookies: ReadonlyMap<string, string>;
 	/** Sessions opened so far, by cookie name */
 	open: Map<string, OpenSession>;
 }
 
 const requestSessions = new AsyncLocalStorage<RequestSessions>();
 
-const parseCookies = (header: string | null): Map<string, string> => {
-	const cookies = new Map<string, string>();
-	for (const part of header?.split(";") ?? []) {
-		const separator = part.indexOf("=");
-		if (separator > 0) {
-			cookies.set(
-				part.slice(0, separator).trim(),
-				part.slice(separator + 1).trim()
-			);
-		}
-	}
-	return cookies;
-};
-
 /**
  * Stands in for a D1 binding. Each query goes through the current request's
  * session, which is opened on first use, so requests that never touch the
- * database get no session and no cookie. Outside a request, queries go to the
- * primary.
+ * database get no session and no cookie. Outside one of those, queries go to
+ * the primary.
  */
 export const withReadReplicas = (
 	database: D1Database,
@@ -86,65 +74,44 @@ export const withReadReplicas = (
 	};
 };
 
-const bookmarkCookies = (store: RequestSessions, secure: boolean): string[] => {
-	const cookies: string[] = [];
+/** A session's latest bookmark, to keep in a cookie for the next request. */
+export interface BookmarkCookie {
+	/** Seconds the browser keeps it */
+	maxAge: number;
+	name: string;
+	value: string;
+}
+
+const newBookmarks = (store: RequestSessions): BookmarkCookie[] => {
+	const bookmarks: BookmarkCookie[] = [];
 	for (const [name, { session, startBookmark }] of store.open) {
 		const bookmark = session.getBookmark();
 		if (bookmark && bookmark !== startBookmark) {
-			const attributes = [
-				`${name}=${bookmark}`,
-				"Path=/",
-				`Max-Age=${BOOKMARK_MAX_AGE_SECONDS}`,
-				"HttpOnly",
-				"SameSite=Lax",
-			];
-			if (secure) {
-				attributes.push("Secure");
-			}
-			cookies.push(attributes.join("; "));
+			bookmarks.push({
+				name,
+				value: bookmark,
+				maxAge: BOOKMARK_MAX_AGE_SECONDS,
+			});
 		}
 	}
-	return cookies;
+	return bookmarks;
 };
 
-/** Adds headers, copying the response first when its headers are read-only. */
-const appendSetCookies = (response: Response, cookies: string[]): Response => {
-	if (cookies.length === 0) {
-		return response;
-	}
-	let target = response;
-	try {
-		for (const cookie of cookies) {
-			target.headers.append("set-cookie", cookie);
-		}
-	} catch {
-		target = new Response(response.body, response);
-		for (const cookie of cookies) {
-			target.headers.append("set-cookie", cookie);
-		}
-	}
-	return target;
-};
+/** Whether the code running now is already inside `runWithReadReplicas`. */
+export const hasReadReplicaSessions = (): boolean =>
+	requestSessions.getStore() !== undefined;
 
 /**
- * Runs a request with its own D1 sessions, then saves each session's latest
- * bookmark in a cookie. Queries that run after the response has started
- * (streamed rendering) still use the session; their bookmark just isn't saved.
+ * Runs part of a request with its own D1 sessions, starting from the
+ * bookmarks in the request's cookies, and returns each session's latest
+ * bookmark for the caller to save in a cookie. A bookmark that didn't move
+ * isn't returned.
  */
-export const runWithReadReplicas = async <
-	TResult extends { response: Response },
->(
-	request: Request,
+export const runWithReadReplicas = async <TResult>(
+	cookies: ReadonlyMap<string, string>,
 	handle: () => Promise<TResult>
-): Promise<TResult> => {
-	const store: RequestSessions = {
-		cookies: parseCookies(request.headers.get("cookie")),
-		open: new Map(),
-	};
+): Promise<{ bookmarks: BookmarkCookie[]; result: TResult }> => {
+	const store: RequestSessions = { cookies, open: new Map() };
 	const result = await requestSessions.run(store, handle);
-	const secure = new URL(request.url).protocol === "https:";
-	return {
-		...result,
-		response: appendSetCookies(result.response, bookmarkCookies(store, secure)),
-	};
+	return { bookmarks: newBookmarks(store), result };
 };

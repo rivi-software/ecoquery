@@ -1,6 +1,6 @@
 /**
  * Headers sent with every response the Worker renders (pages, API, MCP), set
- * by the request middleware in src/start.ts. Static files get `nosniff` from
+ * by the proxy in src/proxy.ts. Static files get `nosniff` from
  * public/_headers instead, since they never reach the Worker.
  *
  * The Content-Security-Policy covers only what can't break the site: no other

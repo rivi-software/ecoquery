@@ -35,8 +35,9 @@ The dataset (`src/data/ai-impact.json`, schema in `src/data/schema.ts`) and the 
 ## Privacy and security
 
 - **Analytics identifies signed-in people, never what they type.** PostHog gets the account id, name and email of signed-in people unless they tick **Keep my analytics anonymous** in Settings → Privacy; visitors stay anonymous, and the site stays cookieless until someone allows session recordings. Anything new that shows someone's own data (names, emails, usage notes, tokens) gets `NO_CAPTURE` from `src/lib/analytics.ts`. Event properties are picked values and counts, never typed text: pass free text from agents through `usageEventProperties` or leave it out. Update the privacy page (`src/routes/privacy.tsx`) when analytics starts collecting something new.
-- **CSRF:** keep `createCsrfMiddleware` in `requestMiddleware` in `src/start.ts`. A custom `createStart` drops TanStack's default check, so removing it opens server functions to other sites.
-- **Rate limits:** new write paths count against `WRITE_LIMITER`; new public forms get their own limiter and Turnstile, like `/contact`. Rate-limit namespace IDs are shared across the whole Cloudflare account: EcoQuery uses `42xx`, and before adding one, check that no other Worker in the account uses it.
+- **Requests from other sites:** pages change data only through server actions (`"use server"` modules in `src/server/`), which Next.js refuses from other sites by comparing `Origin` with `Host`. A route handler (`route.ts`) gets no such check: one that changes data must take a bearer token like the API, never the session cookie.
+- **Server actions are public endpoints.** Anyone can call one with any input: start each with `requireUser()` or `limitWrites()` and parse the input with zod. Run the body through `runAction` (`src/server/action.ts`), and call it from the browser through `unwrap` (`src/lib/server-error.ts`).
+- **Rate limits:** new write paths count against `WRITE_LIMITER` (`limitWrites()`); new public forms get their own limiter and Turnstile, like `/contact`. Limiters are declared in `alchemy.run.ts`. Rate-limit namespace IDs are shared across the whole Cloudflare account: EcoQuery uses `42xx`, and before adding one, check that no other Worker in the account uses it.
 - **Chat exports never pass through a model or the server**: the CLI reads them locally and sends only daily counts per model.
 - Throw `ExpectedError` for errors people should see (rate limits, sign-in, caps), so they aren't reported as bugs.
 
@@ -51,14 +52,22 @@ Tooling:
 
 Framework and bundle:
 
-- The browser imports `src/server/*.ts` for their server-function stubs, so every other export there ships to the browser with its imports. Put server-only exports in a module the browser never imports (see `src/server/usage-energy.ts`).
-- Route options load on every page: `validateSearch` uses the plain helpers in `src/lib/search-params.ts`, not zod.
-- After signing in, navigate only. `router.invalidate()` reruns the auth pages' signed-in redirect, which races the navigation.
+- Alchemy pins one exact version of `@opennextjs/cloudflare`, and that version only knows Next.js up to the release it was made for. A newer Next.js builds fine and then fails every request on the Worker ("e is not defined"). Upgrade `alchemy`, `@alchemy.run/*`, `@opennextjs/cloudflare` and `next` together, and run `npm run preview` before trusting it.
+- A `"use server"` module may only export async functions, and every export is callable from the browser. Constants and helpers that aren't meant as endpoints go in another module (`src/server/session.ts`, `src/lib/settings.ts`).
+- The Worker's bindings can't be read while a module loads, only during a request: call `cf()` (`src/server/cloudflare.ts`) inside functions. Clients built from bindings are made on first use (`lazy` in `src/lib/lazy.ts`, `auth()` in `src/lib/auth.ts`).
+- Server actions must not throw to the browser: Next.js replaces the message in production. Throw `ExpectedError` inside `runAction` and the message arrives; anything else arrives as "Something went wrong on our side" and is reported.
+- The browser keeps layouts between pages. A check or a lookup in a layout runs once, not per page: signed-in pages each call `requireSessionUser()`, and after the session changes, navigate through `src/server/navigation.ts` (`enterAs`, `leaveSignedOut`), which makes the browser fetch everything again. `router.refresh()` on the sign-in page would run that page's own redirect to `/dashboard` instead.
+- Link pages with `Link` from `src/components/link.tsx` and navigate from code with its `useNavigate`, not `next/link` or `router.push`: they drive the loading strip and the wipe between pages. A plain `<a>` is for downloads.
+- A component that uses hooks, event handlers or the browser needs `"use client"` at the top. Server pages can't pass functions to them as props.
+- Search parameters arrive as text (`?page=2` is `"2"`): read them with `src/lib/search-params.ts` in the page's `page.tsx`, and build addresses with `withSearch`.
+- Don't wrap pages in React's `<ViewTransition>`: each section would get its own cross-fade and drop out of the wipe (`src/components/page-transition.tsx`).
 
 Local development:
 
-- Sign-in only works on port 3000 (`BETTER_AUTH_URL`). On another port, sign in with `curl` against `/api/auth/sign-in/email` with the header `Origin: http://localhost:3000`, and use the session cookie it returns.
-- `cf d1 query` has no `--local`: read and seed the SQLite files in `.cloudflare/state/v3/d1/miniflare-D1DatabaseObject/` with `sqlite3`. New users land on shards 1–3, so seed a test user's usage into all three.
+- Sign-in only works on port 3000 (`BETTER_AUTH_URL`), which `npm run dev` and `npm run preview` both use, so run one at a time. From a script, sign in with `curl` against `/api/auth/sign-in/email` with the header `Origin: http://localhost:3000`, and use the session cookie it returns.
+- Under `npm run dev`, D1 `batch()` goes through a stand-in that runs the statements one by one, not as a transaction, because Alchemy's dev proxy loses statements passed in a list (`src/db/dev-binding.ts`). `npm run preview` uses the real thing: check there when a change depends on a batch being all-or-nothing.
+- The local databases are SQLite files in `.alchemy/local/d1/cloudflare-runtime-D1DatabaseObject/`: read and seed them with `sqlite3`. The one with a `user` table is the primary. New users land on shards 1–3, so seed a test user's usage into all three.
+- `.env` holds local secrets, and Alchemy reads it on start: restart `npm run dev` after changing it. A fresh worktree needs its own copy.
 
 CSS:
 
@@ -68,8 +77,11 @@ CSS:
 
 Deploys:
 
-- New bindings make Workers Builds abort: run `npm run db:migrate:remote`, then deploy once locally with `cf deploy --force`.
+- `npx alchemy deploy` without `--stage prod` deploys a separate copy with empty databases, at a workers.dev address. Only `--stage prod` touches the live site. Run `npx alchemy plan --stage prod` first and read it: a database listed as replaced would lose its data.
+- A database's `jurisdiction` and `primaryLocationHint` can't change: Alchemy replaces the database instead. Production's names in `alchemy.run.ts` are how it finds the databases that hold the data, so don't rename them either.
 - Migrations run before code goes live while the old version still serves traffic: add tables and columns, and drop or rename only in a later change.
+- Never edit, rename or delete a migration in `drizzle/` or `drizzle-shard/` that has run anywhere: the deploy fails on rewritten history. Those folders hold only `.sql` files; drizzle-kit's snapshots live in `.drizzle/`, and `npm run db:generate` moves new SQL across.
+- A deploy stores the secrets from its environment on the Worker. Deploying production without one of them fails; deploying with a wrong one replaces the right one.
 
 ---
 

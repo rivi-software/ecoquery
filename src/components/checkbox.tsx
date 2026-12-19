@@ -1,3 +1,5 @@
+"use client";
+
 import type { ChangeEvent, ReactNode } from "react";
 
 import { PixelIcon } from "#/components/pixel-icon";

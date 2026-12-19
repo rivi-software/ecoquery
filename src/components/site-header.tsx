@@ -1,9 +1,12 @@
+"use client";
+
 import { useMutation } from "@tanstack/react-query";
-import { Link, useRouterState } from "@tanstack/react-router";
+import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { useCallback, useId, useRef, useState } from "react";
 
 import { GitHubMark } from "#/components/github-button";
+import { Link, useNavigationPending } from "#/components/link";
 import { PixelIcon } from "#/components/pixel-icon";
 import { useDismiss } from "#/components/use-popover";
 import { useAfterSignOut } from "#/lib/after-sign-out";
@@ -46,6 +49,12 @@ const PUBLIC_LINKS: readonly NavItem[] = [
 	{ to: "/reduce", label: "Using less" },
 ];
 
+/** Whether the page being shown is `to`, or, unless `exact`, a page under it. */
+const useIsCurrent = (to: string, exact?: boolean): boolean => {
+	const pathname = usePathname();
+	return pathname === to || (!exact && pathname.startsWith(`${to}/`));
+};
+
 const NavLink = ({
 	to,
 	exact,
@@ -54,28 +63,24 @@ const NavLink = ({
 }: {
 	to: NavTarget;
 	exact?: boolean;
-	/** Overrides the router's own match, for a link that stands for a whole section. */
+	/** Overrides the address's own match, for a link that stands for a whole section. */
 	active?: boolean;
 	children: string;
-}) => (
-	<Link
-		activeOptions={{ exact }}
-		activeProps={{ className: "is-active" }}
-		aria-current={active ? "true" : undefined}
-		className={`nav-link ${active ? "is-active" : ""}`}
-		to={to}
-	>
-		{({ isActive }) => (
-			<>
-				{children}
-				{/* One indicator exists at a time, so it slides between links */}
-				{Boolean(active ?? isActive) && (
-					<span aria-hidden className="nav-indicator" />
-				)}
-			</>
-		)}
-	</Link>
-);
+}) => {
+	const current = useIsCurrent(to, exact);
+	const isActive = active ?? current;
+	return (
+		<Link
+			aria-current={isActive ? "true" : undefined}
+			className={`nav-link ${isActive ? "is-active" : ""}`}
+			href={to}
+		>
+			{children}
+			{/* One indicator exists at a time, so it slides between links */}
+			{isActive ? <span aria-hidden className="nav-indicator" /> : null}
+		</Link>
+	);
+};
 
 /** A row in the phone menu. The current page is marked with a square. */
 const MenuLink = ({
@@ -90,23 +95,45 @@ const MenuLink = ({
 	active?: boolean;
 	onSelect: () => void;
 	children: string;
+}) => {
+	const current = useIsCurrent(to, exact);
+	const isActive = active ?? current;
+	return (
+		<Link
+			aria-current={isActive ? "true" : undefined}
+			className={`menu-link ${isActive ? "is-active" : ""}`}
+			href={to}
+			onClick={onSelect}
+		>
+			{children}
+			<PixelIcon name="chevron-right" />
+		</Link>
+	);
+};
+
+/** A row in the account menu. The current page is marked with a square. */
+const AccountLink = ({
+	to,
+	onSelect,
+	children,
+}: {
+	to: string;
+	onSelect: () => void;
+	children: string;
 }) => (
 	<Link
-		activeOptions={{ exact }}
-		activeProps={{ className: "is-active" }}
-		aria-current={active ? "true" : undefined}
-		className={`menu-link ${active ? "is-active" : ""}`}
+		aria-current={useIsCurrent(to) ? "page" : undefined}
+		className="account-item"
+		href={to}
 		onClick={onSelect}
-		to={to}
 	>
 		{children}
-		<PixelIcon name="chevron-right" />
 	</Link>
 );
 
 /** A strip under the header while the next page is loading. */
 const NavProgress = () => {
-	const loading = useRouterState({ select: (s) => s.status === "pending" });
+	const loading = useNavigationPending();
 	return loading ? <div aria-hidden className="nav-progress" /> : null;
 };
 
@@ -188,19 +215,19 @@ const AccountMenu = ({ user }: { user: User }) => {
 						</div>
 						<ul className="m-0 list-none p-1">
 							<li>
-								<Link className="account-item" onClick={close} to="/dashboard">
+								<AccountLink onSelect={close} to="/dashboard">
 									My footprint
-								</Link>
+								</AccountLink>
 							</li>
 							<li>
-								<Link className="account-item" onClick={close} to="/log">
+								<AccountLink onSelect={close} to="/log">
 									Log usage
-								</Link>
+								</AccountLink>
 							</li>
 							<li>
-								<Link className="account-item" onClick={close} to="/settings">
+								<AccountLink onSelect={close} to="/settings">
 									Settings
-								</Link>
+								</AccountLink>
 							</li>
 						</ul>
 						<div className="border-t-2 p-1">
@@ -232,10 +259,10 @@ const MenuAccount = ({
 	if (!user) {
 		return (
 			<div className="flex gap-4">
-				<Link className="btn-secondary flex-1" onClick={onSelect} to="/login">
+				<Link className="btn-secondary flex-1" onClick={onSelect} href="/login">
 					Sign in
 				</Link>
-				<Link className="btn-primary flex-1" onClick={onSelect} to="/signup">
+				<Link className="btn-primary flex-1" onClick={onSelect} href="/signup">
 					Sign up
 				</Link>
 			</div>
@@ -256,7 +283,7 @@ const MenuAccount = ({
 				<Link
 					className="btn-secondary flex-1"
 					onClick={onSelect}
-					to="/settings"
+					href="/settings"
 				>
 					Settings
 				</Link>
@@ -353,7 +380,7 @@ const MobileMenu = ({
 const Logo = (): ReactNode => (
 	<Link
 		className="flex shrink-0 items-baseline text-[22px] leading-none font-extrabold tracking-[-0.02em] min-[360px]:text-[25px]"
-		to="/"
+		href="/"
 	>
 		EcoQuery
 		<span aria-hidden className="blink bg-stamp ml-1 size-2" />
@@ -362,9 +389,7 @@ const Logo = (): ReactNode => (
 
 export const SiteHeader = ({ user }: Props) => {
 	// "My footprint" covers every signed-in page, not just the overview.
-	const inFootprint = useRouterState({
-		select: (s) => FOOTPRINT_PATHS.has(s.location.pathname),
-	});
+	const inFootprint = FOOTPRINT_PATHS.has(usePathname());
 
 	return (
 		<>
@@ -403,10 +428,10 @@ export const SiteHeader = ({ user }: Props) => {
 							<AccountMenu user={user} />
 						) : (
 							<>
-								<Link className="nav-link max-md:hidden" to="/login">
+								<Link className="nav-link max-md:hidden" href="/login">
 									Sign in
 								</Link>
-								<Link className="btn-primary mr-2" to="/signup">
+								<Link className="btn-primary mr-2" href="/signup">
 									Sign up
 								</Link>
 							</>

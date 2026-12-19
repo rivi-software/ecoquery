@@ -1740,6 +1740,14 @@
   }
 }
 
+/* A change of page is announced on <html> (src/components/page-transition.tsx).
+   React takes the page as a whole out of its view transitions with an inline
+   view-transition-name: none; this keeps it in for those changes, so the new
+   page arrives with the wipe below. */
+html[data-page-change] {
+  view-transition-name: root !important;
+}
+
 ::view-transition-image-pair(root) {
   isolation: auto;
 }

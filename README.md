@@ -51,7 +51,7 @@ Read more on [the methodology page](https://ecoquery.eu/methodology), or in [The
   <img src=".github/readme/data-centre.gif" width="100%" alt="A data centre at night, with blinking server lights and steam rising from cooling towers">
 </p>
 
-EcoQuery is one [TanStack Start](https://tanstack.com/start) app on Cloudflare Workers, with D1 databases in the EU (via Drizzle ORM), Better Auth (email and password, or GitHub) and Tailwind. People reach it from a browser; agents reach it through MCP, the HTTP API or the CLI.
+EcoQuery is one [Next.js](https://nextjs.org) app on Cloudflare Workers, with D1 databases in the EU (via Drizzle ORM), Better Auth (email and password, or GitHub) and Tailwind. [Alchemy](https://alchemy.run) describes the Worker and everything it uses in one file, `alchemy.run.ts`, and deploys it. People reach it from a browser; agents reach it through MCP, the HTTP API or the CLI.
 
 ```mermaid
 flowchart LR
@@ -59,7 +59,7 @@ flowchart LR
   agent["AI agent"] -- "MCP" --> worker
   cli["ecoquery CLI"] -- "HTTP API" --> worker
   export[("Chat export")] -. "read locally, daily counts only" .-> cli
-  worker["Cloudflare Worker<br/>TanStack Start"] --> primary[("D1 primary<br/>accounts, tokens")]
+  worker["Cloudflare Worker<br/>Next.js"] --> primary[("D1 primary<br/>accounts, tokens")]
   worker --> shards[("D1 shards 1–3<br/>usage")]
   worker -- "/ingest" --> posthog["PostHog"]
   worker -- "contact form" --> supsys["Supsys"]
@@ -85,40 +85,49 @@ Fixes, sources and ideas are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md) for
 
 ## Local development
 
+Needs Node.js 24.11 or newer.
+
 ```bash
 npm install
-cp .dev.vars.example .dev.vars   # then set BETTER_AUTH_SECRET (npx -y @better-auth/cli secret) and the GitHub app's keys
-npm run db:migrate:local         # applies drizzle/*.sql and drizzle-shard/*.sql to local D1s in .cloudflare/
-npm run dev                      # http://localhost:3000, running in workerd
+cp .env.example .env   # then set BETTER_AUTH_SECRET (npx -y @better-auth/cli secret)
+npm run dev            # http://localhost:3000
 ```
 
-Signing in with GitHub locally needs a GitHub OAuth app of its own (GitHub → Settings → Developer settings → OAuth Apps), with homepage `http://localhost:3000` and callback URL `http://localhost:3000/api/auth/callback/github`. Put its client ID and a client secret in `.dev.vars` as `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`.
+`npm run dev` runs `alchemy dev`: Next.js's own dev server with hot reloading, and local stand-ins for the databases, email and rate limits. It needs no Cloudflare account. The databases are files in `.alchemy/local/`, and every start applies the migrations in `drizzle/` and `drizzle-shard/` that haven't run yet.
 
-The contact form needs `TURNSTILE_SECRET` in `.dev.vars`: the secret of the "EcoQuery contact form" Turnstile widget (Cloudflare dashboard → Turnstile), which allows `localhost` as well as the production domain. Cloudflare's always-pass test keys don't work here, because their tokens claim to come from `example.com` and the server checks the hostname.
+`npm run preview` builds the Worker exactly as a deploy would (through [OpenNext](https://opennext.js.org/cloudflare)) and runs it in workerd, the runtime Cloudflare uses, on the same port and databases. It has no hot reloading. Use it to check anything that touches the Worker itself: the proxy, bindings, or a new dependency.
+
+Signing in with GitHub locally needs a GitHub OAuth app of its own (GitHub → Settings → Developer settings → OAuth Apps), with homepage `http://localhost:3000` and callback URL `http://localhost:3000/api/auth/callback/github`. Put its client ID and a client secret in `.env` as `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`. Without them the site starts, and the GitHub button fails.
+
+The contact form needs `TURNSTILE_SECRET` in `.env`: the secret of the "EcoQuery contact form" Turnstile widget (Cloudflare dashboard → Turnstile), which allows `localhost` as well as the production domain. Cloudflare's always-pass test keys don't work here, because their tokens claim to come from `example.com` and the server checks the hostname.
 
 ## Production
 
-The site runs on Cloudflare Workers with a D1 database (EU jurisdiction), managed with the `cf` CLI. Configuration is in `cloudflare.config.ts`.
+The site runs on Cloudflare Workers with D1 databases (EU jurisdiction). `alchemy.run.ts` declares all of it: the Worker, its domains, the four databases, email, rate limits and secrets. Alchemy 2 is still in beta, and it pins the versions of OpenNext, and so of Next.js, that it works with: upgrade the three together.
 
-- **Address:** https://ecoquery.eu. `www.ecoquery.eu`, `ecoquery.nl` and `www.ecoquery.nl` are attached to the same Worker and redirect there (`src/start.ts`).
-- **Deploy:** merging to `main` deploys through Workers Builds, which runs `npx cf build` and then `npm run deploy:prebuilt`. To deploy by hand, sign in with `npx cf login` and run `npm run deploy`. Both apply pending D1 migrations first, so new code never goes live before its tables exist, and nothing is deployed if a migration fails. The Workers Builds API token needs D1 Edit for this (its default permissions don't include D1).
-- **Database changes:** edit `src/db/schema.ts`, run `npm run db:generate`, then `npm run db:migrate:local`. The next deploy applies them to production while the previous version is still live, so add tables and columns rather than dropping or renaming them in the same change. Preview builds (`npx cf previews deploy`) use the production databases and don't migrate, so a preview can't use a table its branch adds until that branch is deployed.
-- **Secrets:** `BETTER_AUTH_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `TURNSTILE_SECRET` (the contact form widget's secret) and `SUPSYS_FORMS_TOKEN` (Supsys's forms API token) are stored on the Worker. Deploys keep them, and refuse to run while one is missing. To rotate the auth secret: `npx cf workers secrets update BETTER_AUTH_SECRET --script-name ecoquery` (this signs everyone out).
+Alchemy deploys a **stage**: a copy of everything, with its own Worker and its own databases. `prod` is the live site. Any other name (`pr-12`, or `live_<you>` when none is given) gets a workers.dev address and empty databases, and `npx alchemy destroy --stage <name>` removes it again.
+
+- **Address:** https://ecoquery.eu. `www.ecoquery.eu`, `ecoquery.nl` and `www.ecoquery.nl` are attached to the same Worker and redirect there (`src/proxy.ts`).
+- **Deploy:** `npx alchemy deploy --stage prod` builds the app, applies pending D1 migrations, then uploads the Worker. It shows what will change and asks before doing it; `npx alchemy plan --stage prod` only shows. Migrations run first, so new code never goes live before its tables exist, and nothing is deployed if one fails. Sign in once with `npx alchemy profile edit --add Cloudflare`, and have production's secrets in the environment (below). Merging to `main` deploys the same way through `.github/workflows/deploy.yml`, once the repository variable `DEPLOY_WITH_ALCHEMY` is `true` and the `production` environment holds `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and the five secrets.
+- **What Alchemy knows:** it keeps a record of what it has deployed in a small Worker of its own in the same account (`alchemy-state-store`), so every computer and CI deploy from the same record. The production databases and Worker existed before Alchemy: the first deploy took them over by name with `--adopt`. The databases are never deleted with the stack, and their jurisdiction must not change in `alchemy.run.ts`, since that would replace a database and lose its data.
+- **Database changes:** edit `src/db/schema.ts` and run `npm run db:generate`. The new SQL lands in `drizzle/` or `drizzle-shard/`, which hold only migrations; drizzle-kit's own snapshots are in `.drizzle/`. `npm run dev` applies it locally on its next start, and the next deploy applies it to production while the previous version is still live, so add tables and columns rather than dropping or renaming them in the same change. Applied files are recorded in each database's `__alchemy_migrations` table. Never edit or rename a migration that has run: Alchemy refuses to deploy over rewritten history.
+- **Secrets:** `BETTER_AUTH_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `TURNSTILE_SECRET` (the contact form widget's secret) and `SUPSYS_FORMS_TOKEN` (Supsys's forms API token) are read from the environment (or `.env`) of whoever deploys, and stored on the Worker with each deploy. A production deploy refuses to run while one is missing. To rotate the auth secret, deploy with a new value (this signs everyone out).
 - **GitHub sign-in:** production uses its own GitHub OAuth app, with homepage `https://ecoquery.eu` and callback URL `https://ecoquery.eu/api/auth/callback/github`. Its keys are the two `GITHUB_` secrets.
-- **Email:** password-reset links are sent from `no-reply@ecoquery.eu` through Cloudflare Email Service (the `EMAIL` binding). In local development the email is written to `.cloudflare/tmp/email/` and its path is printed in the dev server log.
+- **Email:** password-reset links are sent from `no-reply@ecoquery.eu` through Cloudflare Email Service (the `EMAIL` binding). In local development the email is written to `.alchemy/local/email/` instead of being sent.
 - **Contact form:** `/contact` hands each message to Supsys, RIVI Software's support system (`apps/supsys` in rivi-monorepo), through its forms API (`POST https://supsys.rivi.software/api/forms`, `src/lib/supsys.ts`), the way rivi.software's contact form does. Supsys opens a conversation with the visitor as its contact, named "EcoQuery", and the team replies from there. The `SUPSYS_FORMS_TOKEN` secret holds the same value as Supsys's `FORMS_API_TOKEN`. Privacy requests skip the forms API, which only opens conversations on the support inbox: they are emailed to `privacy@rivi.software`, Supsys's Privacy mailbox. So is any message when the token is empty (local development) or Supsys doesn't take it, to `support@rivi.software`: from `no-reply@ecoquery.eu` with the visitor as Reply-To (`src/lib/contact-form.ts`). Nothing is stored on this site. A Cloudflare Turnstile widget ("EcoQuery contact form", managed, shown only when it needs a click) guards the form: the server checks each token with Siteverify and accepts it only for the `contact` action on its own hostname (`localhost` in development, `ecoquery.eu` in production). Turnstile's script loads on `/contact` only.
 - **Rate limiting:**
   - Sign-in and account endpoints: Better Auth counts attempts per IP address in the `rate_limit` table: 10 sign-ins a minute, 5 sign-ups a minute, 3 reset requests per 5 minutes (`src/lib/auth.ts`).
   - Every request: 300 a minute per IP address, answered with `429` past that (`REQUEST_LIMITER`).
   - Writes (logging, imports, deletes, settings), from the dashboard or with an API token: 30 a minute per user (`WRITE_LIMITER`).
   - Contact form messages: 3 a minute per IP address (`CONTACT_LIMITER`).
-  - The last three use Cloudflare's rate-limit bindings (`cloudflare.config.ts`, `src/server/rate-limit.ts`). They count per Cloudflare location, cost no database writes, and only apply when the `cf-connecting-ip` header is present, so local requests aren't counted by IP.
-- **Security headers:** every response the Worker renders (pages, server functions, the API, MCP) gets them from `src/lib/security-headers.ts`, added by middleware in `src/start.ts`: no other site may frame a page (`frame-ancestors 'none'`, `X-Frame-Options: DENY`), browsers don't guess file types (`nosniff`), links to other sites carry only the origin, and the camera, microphone and location are off. Over HTTPS, `Strict-Transport-Security` makes browsers use HTTPS for two years (without subdomains). The Content-Security-Policy sets no script or style sources yet: that needs nonces for the server-rendered scripts plus Turnstile and PostHog. Static files get `nosniff` from `public/_headers`.
-- **`BETTER_AUTH_URL`** is set in `cloudflare.config.ts`: localhost in development, the production address otherwise.
+  - The last three use Cloudflare's rate-limit bindings (`alchemy.run.ts`; checked in `src/proxy.ts`, `src/server/session.ts` and `src/server/agent.ts`). They count per Cloudflare location, cost no database writes, and only apply when the `cf-connecting-ip` header is present, so local requests aren't counted by IP.
+- **Security headers:** every response the Worker renders (pages, server actions, the API, MCP) gets them from `src/lib/security-headers.ts`, added by the proxy in `src/proxy.ts`: no other site may frame a page (`frame-ancestors 'none'`, `X-Frame-Options: DENY`), browsers don't guess file types (`nosniff`), links to other sites carry only the origin, and the camera, microphone and location are off. Over HTTPS, `Strict-Transport-Security` makes browsers use HTTPS for two years (without subdomains). The Content-Security-Policy sets no script or style sources yet: that needs nonces for the server-rendered scripts plus Turnstile and PostHog. Static files get `nosniff` from `public/_headers`.
+- **`BETTER_AUTH_URL`** is set in `alchemy.run.ts`: the production address on `prod`, localhost in development. Another deployed stage needs its own address in `BETTER_AUTH_URL` when it is deployed, or sign-in refuses its requests.
+- **Requests from other sites:** pages change data through server actions, which Next.js only accepts from the site itself (it compares the request's `Origin` with its `Host`). The API and MCP take a bearer token instead of the session cookie.
 
 ### D1 notes
 
-- Reads can come from read replicas. Each request uses one D1 session, and its bookmark is kept in the `d1-bookmark` cookie, so visitors always see their own writes (`src/db/replication.ts`). Replication is turned on per database with `cf d1 edit <id> --read-replication-mode auto`.
+- Reads can come from read replicas. A request's queries share one D1 session per database, and its bookmark is kept in the `d1-bookmark` cookie, so visitors always see their own writes (`src/db/replication.ts`). The sessions start where a request first reads data: server actions, route handlers and each page's loading (`src/server/d1-sessions.ts`). Replication is off today. To turn it on, give a database `readReplication: { mode: "auto" }` in `alchemy.run.ts`.
 - Usage data (`usage_entry`, `chat_import`, `user_settings`) is sharded by user over four databases. Shard 0 is the primary `DB`, which also holds auth and every user from before sharding. Shards 1–3 are `USAGE_SHARD_1`–`3`, and new sign-ups are spread over them. A user's shard is stored in `user.shard`. Routing is in `src/db/shard-routing.ts` and `src/db/shards.ts`. Shards have no `user` table, so account deletion clears the shard first (`deleteUsageData`). Shard migrations are generated into `drizzle-shard/`, and `db:generate` and `db:migrate:*` cover every database.
 - D1 has no interactive transactions. Multi-statement writes use `db.batch([...])`, which is atomic.
 - D1 caps bound parameters at 100 per statement, so bulk inserts are chunked (`ROWS_PER_INSERT` in `src/server/agent.ts`).
@@ -132,7 +141,7 @@ Right after a token is made, Settings and the setup wizard show a prompt to past
 
 | Way in | Where | What it's for |
 | --- | --- | --- |
-| MCP server | `POST /mcp` (`src/routes/mcp.ts`, protocol in `src/lib/mcp.ts`) | Any MCP client. Streamable HTTP, stateless, JSON replies only. Tools: `log_usage`, `get_footprint`, `export_usage` (CSV or JSON, the newest 1,000 entries at most) and `list_kinds`. The server's instructions ask the agent to log once per finished task, and to import chat exports through the CLI rather than read them. |
+| MCP server | `POST /mcp` (`src/app/mcp/route.ts`, protocol in `src/lib/mcp.ts`) | Any MCP client. Streamable HTTP, stateless, JSON replies only. Tools: `log_usage`, `get_footprint`, `export_usage` (CSV or JSON, the newest 1,000 entries at most) and `list_kinds`. The server's instructions ask the agent to log once per finished task, and to import chat exports through the CLI rather than read them. |
 | HTTP API | `POST /api/v1/usage`, `GET /api/v1/footprint?days=30`, `GET`/`POST`/`DELETE /api/v1/imports`, `GET /api/v1/export?format=json\|csv&from=&to=`, `GET /api/v1/kinds` (public) | Scripts, the CLI and agents without MCP. Bearer token in `Authorization`. |
 | CLI | `cli/ecoquery.mjs`, published to npm as [`@rivi-software/ecoquery`](https://www.npmjs.com/package/@rivi-software/ecoquery) (command: `ecoquery`) and also served at `/cli.mjs` | One file, no dependencies, Node 18+. `login`, `log`, `footprint`, `kinds`, `import`, `imports`, `export`, `mcp` (stdio bridge to `/mcp`, which adds a local `import_chat_export` tool), and `install claude-code`, which adds `Stop` and `SubagentStop` hooks so Claude Code logs each reply with its model and no prompting. |
 
@@ -167,11 +176,12 @@ Models (`src/lib/models.ts`) do not get their own coefficients: each is sorted i
 
 Signed-in pages read and write through TanStack Query. Query keys, query and mutation options and the query client are in `src/lib/queries.ts`.
 
-- Route loaders fill the cache with `ensureQueryData` and return nothing, and components read it with `useSuspenseQuery`. A server render sends its queries along with the page (`setupRouterSsrQueryIntegration` in `src/router.tsx`), so the browser doesn't fetch them again.
+- Each page fetches its queries on the server and sends their data along with it (`Prefetched` in `src/server/prefetch.tsx`), so components read it with `useSuspenseQuery` without waiting and the browser doesn't fetch it again.
+- Reads and writes are server actions (`src/server/usage.ts`, `api-tokens.ts`, `sign-in-methods.ts`, `contact.ts`). An action never throws to the browser, where Next.js would replace the message: it answers with its data, or with what to tell the person, and `unwrap` in `src/lib/server-error.ts` turns that back into data or an error. Messages meant for people (`ExpectedError`) cross as they are; bugs are reported with their stack and cross as "Something went wrong on our side".
 - Data counts as fresh for 30 seconds. After that a page shows the cached data at once and refetches in the background, as it also does when the browser tab regains focus.
 - Each write is a mutation that lists the queries it changes in `meta.invalidates`. The ones on screen refetch before the mutation counts as done, so a button stays pending until the page shows the result. The rest are dropped, so no tab shows data from before the write. Failed writes go to PostHog, which drops the browser's copies of errors the server already handled (`src/lib/server-error.ts`), so only failures the browser alone saw, such as a lost connection, add a report.
 - Keys include the user's id, and signing out clears the cache, so one account's data never shows for the next person on the same browser.
-- The session stays in the router context (`beforeLoad` in `src/routes/__root.tsx`). `router.invalidate()` reloads it after signing out and after a name change. Signing in or up only navigates: every navigation runs the root `beforeLoad` again, and invalidating there would also rerun the sign-in page's redirect for signed-in visitors, which raced the navigation and could send people to `/dashboard` instead.
+- The root layout looks up the session for every page (`src/app/layout.tsx`) and hands it to the browser's code (`useSession`, `useUser` in `src/components/session.tsx`). The browser keeps layouts between pages, so after signing in or out the next page is reached through a server action that makes it fetch everything again (`src/server/navigation.ts`). After a name change, `router.refresh()` reloads the session. Each signed-in page checks the session itself (`requireSessionUser`), since its layout isn't rendered again between pages.
 
 ## Signing in with GitHub
 
@@ -185,7 +195,7 @@ Better Auth's GitHub provider (`src/lib/auth.ts`) asks for `read:user` and `user
 
 ## Setup wizard
 
-New accounts land in `/welcome` (`src/routes/_authed/welcome.tsx`, steps in `src/lib/onboarding.ts`): connect an agent, import chat history, then pick a grid and a monthly budget, ending on a summary. Each step has its own `?step=`, so Back and Forward work, and every step can be skipped. Nothing records finishing it: until the first usage arrives, the empty Overview's agent and import buttons open its steps.
+New accounts land in `/welcome` (`src/app/(authed)/welcome/`, steps in `src/lib/onboarding.ts`): connect an agent, import chat history, then pick a grid and a monthly budget, ending on a summary. Each step has its own `?step=`, so Back and Forward work, and every step can be skipped. Nothing records finishing it: until the first usage arrives, the empty Overview's agent and import buttons open its steps.
 
 - The agent step makes a token and shows the setup prompt. It then asks every 3 seconds whether the token has been used and whether new usage has arrived, so it can say when the agent connects and when its first usage is in. Asking pauses while the tab is hidden and stops after 10 minutes, with a button to look again.
 - The token is kept in memory while the wizard is open, so the history step can show it for `ecoquery login`. Leaving the wizard forgets it, as in Settings.
@@ -206,12 +216,12 @@ The MCP endpoint reports to [PostHog MCP Analytics](https://posthog.com/docs/mcp
 - The tools are listed unchanged: no `context`, `llm_model` or `conversation_id` arguments, since those ask the agent about the user's work.
 - Sessions come from a token the server hands out as `Mcp-Session-Id` at initialize. It holds a random session id and the client's name and version, and clients send it back on every request (the CLI's stdio relay does too). Clients that don't get a session per request.
 
-- Every event has an `audience` property: `signed_in` or `visitor`, and on the Worker's error reports also `agent` for requests with an API token (`src/lib/audience.ts`). The root route keeps the browser's in step with the session; signing in and out set it straight away, so the page they lead to counts right. Break insights down by `audience` to compare the two.
-- The site's own events carry choices picked from a list and counts, never text someone typed: `signed_up` and `signed_in` (with `method`), `signed_out` and `account_deleted` from the auth pages and Settings, and one per write in `src/lib/queries.ts`, named in its `meta.event` and sent once it succeeds, with `meta.eventProperties` worked out from its variables (`usage_logged` with `source`, `kind`, `count`, `tool` and `model` from `src/lib/usage-event.ts`, where anything outside the site's lists becomes `other`; `role_saved` with `role`; `usage_entry_deleted`, `usage_cleared`, `settings_saved`, `api_token_created`, `api_token_revoked`, `github_disconnected`). Also `setup_step_viewed` (with `step`, as pageviews lose `?step=`), `setup_copied` (which setup block was copied, never its text), `dataset_downloaded` (`format`), `shared` (`page` and `via`), `analytics_anonymity_saved` and `recordings_allowed`. Signing in with GitHub leaves through a redirect, so the page it comes back to sends the event: Better Auth returns new accounts to `newUserCallbackURL` and existing ones to `callbackURL`, and each is marked with its event (`?github=signed_up` or `signed_in`, `src/lib/github-sign-in-event.ts`). The root route sends it and takes the mark off the address.
-- Every event and Worker error report has a `release` property: the short hash of the commit the build came from (`WORKERS_CI_COMMIT_SHA` on Workers Builds, else `git rev-parse HEAD`, set in `vite.config.ts`). Filter errors by it to see whether a fix has deployed.
+- Every event has an `audience` property: `signed_in` or `visitor`, and on the Worker's error reports also `agent` for requests with an API token (`src/lib/audience.ts`). The root layout keeps the browser's in step with the session (`src/components/providers.tsx`); signing in and out set it straight away, so the page they lead to counts right. Break insights down by `audience` to compare the two.
+- The site's own events carry choices picked from a list and counts, never text someone typed: `signed_up` and `signed_in` (with `method`), `signed_out` and `account_deleted` from the auth pages and Settings, and one per write in `src/lib/queries.ts`, named in its `meta.event` and sent once it succeeds, with `meta.eventProperties` worked out from its variables (`usage_logged` with `source`, `kind`, `count`, `tool` and `model` from `src/lib/usage-event.ts`, where anything outside the site's lists becomes `other`; `role_saved` with `role`; `usage_entry_deleted`, `usage_cleared`, `settings_saved`, `api_token_created`, `api_token_revoked`, `github_disconnected`). Also `setup_step_viewed` (with `step`, as pageviews lose `?step=`), `setup_copied` (which setup block was copied, never its text), `dataset_downloaded` (`format`), `shared` (`page` and `via`), `analytics_anonymity_saved` and `recordings_allowed`. Signing in with GitHub leaves through a redirect, so the page it comes back to sends the event: Better Auth returns new accounts to `newUserCallbackURL` and existing ones to `callbackURL`, and each is marked with its event (`?github=signed_up` or `signed_in`, `src/lib/github-sign-in-event.ts`). `src/components/providers.tsx` sends it and takes the mark off the address.
+- Every event and Worker error report has a `release` property: the short hash of the commit the build came from (`GITHUB_SHA` in CI, else `git rev-parse HEAD`, set in `next.config.ts`). Filter errors by it to see whether a fix has deployed.
 - Signed-in tabs send clicks without the clicked element's text (`mask_all_text`), because signed-in pages show names, emails, usage notes and tokens, and a dead click on plain text sends that text. Elements that show such things also carry `NO_CAPTURE` (`ph-no-capture`, `src/lib/analytics.ts`), which keeps clicks, rage clicks and dead clicks on them out of PostHog entirely. Add it to anything new that shows someone's own data.
 - URLs lose their query strings, so the setup wizard's `?step=` isn't in them.
-- Only the live site sends anything: not `vite dev`, not `vite preview`, not preview deployments on workers.dev. The PostHog project's test-account filter also drops older events from localhost and workers.dev.
+- Only the live site sends anything: not `npm run dev`, not `npm run preview`, not other stages on workers.dev. The PostHog project's test-account filter also drops older events from localhost and workers.dev.
 
 ## Checks
 
@@ -226,17 +236,21 @@ npm run build
 
 | Area | Files |
 | --- | --- |
-| Public pages | `src/routes/index.tsx` (overview + calculator), `methodology.tsx`, `reduce.tsx` (ways to cut usage), `privacy.tsx`, `terms.tsx` |
-| Auth | `src/lib/auth.ts`, `src/lib/oauth-accounts.ts`, `src/routes/api/auth/$.ts`, `src/routes/{login,signup,forgot-password,reset-password}.tsx`, `src/server/sign-in-methods.ts` |
-| Protected area | `src/routes/_authed.tsx` (redirects to `/login`), `src/routes/_authed/{dashboard,insights,log,history,settings,welcome}.tsx` |
-| Server functions | `src/server/auth.ts` (`getSession`, `requireUser` middleware), `src/server/usage.ts`, `src/server/api-tokens.ts` |
-| Data fetching | `src/lib/queries.ts`: query keys, query and mutation options and the query client, wired to the router in `src/router.tsx` |
+| Pages | `src/app/`: each address is a folder. `page.tsx` runs on the server (the page's title, who may see it, the data it starts with); a file beside it marked `"use client"`, such as `data/data-page.tsx`, holds the parts that run in the browser |
+| Public pages | `src/app/page.tsx` and `home.tsx` (overview + calculator), `methodology/`, `data/`, `reduce/` (ways to cut usage), `privacy/`, `terms/`, `contact/` |
+| Auth | `src/lib/auth.ts`, `src/lib/oauth-accounts.ts`, `src/app/api/auth/[...all]/route.ts`, `src/app/{login,signup,forgot-password,reset-password}/`, `src/server/session.ts`, `src/server/sign-in-methods.ts` |
+| Protected area | `src/app/(authed)/layout.tsx` and `src/app/(authed)/{dashboard,insights,log,history,settings,welcome}/`: each page sends signed-out visitors to `/login` |
+| Before every request | `src/proxy.ts`: redirect to the canonical host, the per-IP rate limit, forwarding analytics to PostHog, the security headers |
+| Server actions | `src/server/usage.ts`, `src/server/api-tokens.ts`, `src/server/sign-in-methods.ts`, `src/server/contact.ts`, each run through `src/server/action.ts`; `src/server/session.ts` (`getSession`, `requireUser`, `limitWrites`) |
+| API and downloads | Route handlers: `src/app/api/v1/*/route.ts`, `src/app/mcp/route.ts`, `src/app/{data.json,data.csv,sitemap.xml,cli.mjs}/route.ts` |
+| Data fetching | `src/lib/queries.ts`: query keys, query and mutation options and the query client; `src/server/prefetch.tsx` fills it on the server |
+| Moving between pages | `src/components/link.tsx` (every link and navigation, and the loading strip), `src/components/page-transition.tsx` (the wipe between pages) |
 | Estimation model | `src/lib/impact.ts`: every coefficient and source lives here |
-| Chat imports | `cli/ecoquery.mjs` reads exports on the user's computer; only daily counts per model reach the server (`src/routes/api/v1/imports.ts`, `src/lib/chat-import.ts`) |
+| Chat imports | `cli/ecoquery.mjs` reads exports on the user's computer; only daily counts per model reach the server (`src/app/api/v1/imports/route.ts`, `src/lib/chat-import.ts`) |
 | Design system | `src/styles.css`: deep green ink on paper, with a lime highlight, an orange wash and a red stamp for warnings; everything square. Fraunces for the hero (it gets heavier as the receipt grows), Bricolage Grotesque for text, Martian Mono for data. `src/components/receipt.tsx`, `src/components/pixel-icon.tsx` |
 | Dithered illustrations | `src/lib/dither.ts` (Bayer dithering, noise), `src/lib/dither-scenes.ts` (the frames of the globe, data centre and wind turbines), `src/components/dither-scene.tsx` (draws them on the page). `npm run readme-art` renders the same frames as the GIFs in `.github/readme/` for this README: run it after changing a scene |
-| Schema | `src/db/schema.ts`, migrations in `drizzle/` |
-| Cloudflare config | `cloudflare.config.ts` (domains, D1 binding `DB`, variables), `src/start.ts` (redirect to the canonical host) |
+| Schema | `src/db/schema.ts` and `src/db/shard-schema.ts`, migrations in `drizzle/` and `drizzle-shard/` |
+| Cloudflare | `alchemy.run.ts` (the Worker, its domains, databases, bindings and secrets), `src/server/cloudflare.ts` (how server code reads the bindings), `cloudflare-env.d.ts` (their types) |
 
 ## Security
 

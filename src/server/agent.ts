@@ -3,7 +3,6 @@
  * a browser session: logging, chat imports and exports. Used by /api/v1/*
  * and /mcp.
  */
-import { env, waitUntil } from "cloudflare:workers";
 import {
 	and,
 	desc,
@@ -17,11 +16,9 @@ import {
 	or,
 	sql,
 } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { ZodError } from "zod";
 
-import { db } from "#/db";
-import * as schema from "#/db/schema";
+import { db, primaryDb } from "#/db";
 import {
 	apiToken,
 	chatImport,
@@ -38,23 +35,17 @@ import type { ChatImport, Provider } from "#/lib/chat-import";
 import { PROVIDERS, toChatImport } from "#/lib/chat-import";
 import type { GridKey } from "#/lib/impact";
 import { DEFAULT_GRID, GRIDS } from "#/lib/impact";
+import { DEFAULT_SETTINGS } from "#/lib/settings";
 import type { UsageExport } from "#/lib/usage-export";
 import { newestEntries, oldestFirst } from "#/lib/usage-export";
 
+import { cf, waitUntil } from "./cloudflare";
 import { reportServerError } from "./error-reporting";
-import { RATE_LIMITED_MESSAGE } from "./rate-limit";
-import { DEFAULT_SETTINGS } from "./usage";
+import { RATE_LIMITED_MESSAGE } from "./rate-limit-message";
 import { energyWh } from "./usage-energy";
 
 /** last_used_at is rewritten at most this often, to save D1 writes */
 const LAST_USED_RESOLUTION_MS = 3_600_000;
-
-/**
- * The primary database without a read-replica session. Only asked when a
- * replica doesn't know a token, which happens for a few seconds after the
- * token is made: exactly when someone runs `ecoquery login`.
- */
-const primary = drizzle(env.DB, { schema });
 
 /** Whose usage a request is about, and which database holds it. */
 export interface AgentUser {
@@ -99,7 +90,9 @@ export const authenticate = async (request: Request): Promise<AgentUser> => {
 	const tokenHash = await hashToken(token);
 	let rows = await findToken(db, tokenHash);
 	if (rows.length === 0) {
-		rows = await findToken(primary, tokenHash);
+		// Replicas can be a few seconds behind a token that was just made,
+		// which is exactly when someone runs `ecoquery login`.
+		rows = await findToken(primaryDb, tokenHash);
 	}
 	const [row] = rows;
 	if (!row) {
@@ -124,7 +117,7 @@ export const authenticate = async (request: Request): Promise<AgentUser> => {
 };
 
 const limitWrite = async (userId: string): Promise<void> => {
-	const { success } = await env.WRITE_LIMITER.limit({ key: userId });
+	const { success } = await cf().WRITE_LIMITER.limit({ key: userId });
 	if (!success) {
 		throw new ApiError(429, RATE_LIMITED_MESSAGE);
 	}

@@ -1,3 +1,5 @@
+"use client";
+
 import { useCallback, useState } from "react";
 
 import { NO_CAPTURE, track } from "#/lib/analytics";

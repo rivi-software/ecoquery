@@ -41,15 +41,15 @@ import {
 	signInMethodsQuery,
 } from "./queries";
 
-// Server functions need the Workers runtime. Here each one answers with an
-// empty object, unless a test says otherwise.
+// Server actions need the Workers runtime. Here each one answers that it
+// worked, with an empty object, unless a test says otherwise.
 const { answersEmpty } = vi.hoisted(() => ({
-	answersEmpty: () => vi.fn<() => Promise<object>>(() => Promise.resolve({})),
+	answersEmpty: () =>
+		vi.fn<() => Promise<object>>(() => Promise.resolve({ ok: true, data: {} })),
 }));
 
 /**
- * A module's exports, typed loosely enough for stand-ins: a mock can't carry
- * the RPC details (url, method) a real server function has.
+ * A module's exports, typed loosely enough for stand-ins.
  */
 type Stubbed<Module> = Record<keyof Module, unknown>;
 
@@ -101,7 +101,7 @@ const QUERIES = {
 
 type Tab = keyof typeof QUERIES;
 
-/** The server function behind each tab's query. */
+/** The server action behind each tab's query. */
 const SERVER_FNS = {
 	dashboard: getDashboard,
 	history: getHistory,
@@ -301,7 +301,7 @@ describe("writes", () => {
 		const server = new EventTarget();
 		vi.mocked(getDashboard).mockImplementationOnce(async () => {
 			await once(server, "answer");
-			return EMPTY_DASHBOARD;
+			return { ok: true, data: EMPTY_DASHBOARD };
 		});
 
 		const deleting = mutate(client, deleteEntryMutation, 1);

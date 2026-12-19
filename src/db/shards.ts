@@ -1,32 +1,40 @@
-import { env } from "cloudflare:workers";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 
-import { db } from "./index.ts";
+import { lazy } from "#/lib/lazy";
+import { cf } from "#/server/cloudflare";
+
+import { d1, db } from "./index.ts";
 import { withReadReplicas } from "./replication.ts";
 import * as schema from "./schema.ts";
 import { SHARD_COUNT, toShard } from "./shard-routing.ts";
 
-/** Shard databases, in shard order, starting at shard 1. */
-const shardBindings = [env.USAGE_SHARD_1, env.USAGE_SHARD_2, env.USAGE_SHARD_3];
-
 /**
- * One Drizzle client per shard. Shard 0 is the primary client itself. The
+ * One Drizzle client per shard, made on first use. Shard 0 is the primary
+ * client itself; the others are the shard databases, in shard order. The
  * shards are typed with the full schema so every client has the same type;
  * queries only touch the usage tables, which every shard has.
  */
-const usageDbs = [
-	db,
-	...shardBindings.map((binding, i) =>
-		drizzle(withReadReplicas(binding, `d1-bookmark-${i + 1}`), { schema })
-	),
-];
-
-if (usageDbs.length !== SHARD_COUNT) {
-	throw new Error(
-		`SHARD_COUNT is ${SHARD_COUNT} but ${usageDbs.length} databases are bound`
-	);
-}
+const usageDbs = lazy(() => {
+	const env = cf();
+	const shardBindings = [
+		env.USAGE_SHARD_1,
+		env.USAGE_SHARD_2,
+		env.USAGE_SHARD_3,
+	];
+	const clients = [
+		db,
+		...shardBindings.map((binding, i) =>
+			drizzle(withReadReplicas(d1(binding), `d1-bookmark-${i + 1}`), { schema })
+		),
+	];
+	if (clients.length !== SHARD_COUNT) {
+		throw new Error(
+			`SHARD_COUNT is ${SHARD_COUNT} but ${clients.length} databases are bound`
+		);
+	}
+	return clients;
+});
 
 /** The database that holds a user's usage data. */
 export const usageDb = (shard: number) => {

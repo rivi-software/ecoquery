@@ -1,3 +1,5 @@
+"use client";
+
 import type { RefObject } from "react";
 import { useEffect, useLayoutEffect, useState } from "react";
 
