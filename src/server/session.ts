@@ -84,10 +84,22 @@ export interface ActionUser {
 	userId: string;
 }
 
-/** The signed-in user, for a server action. Throws for signed-out callers. */
-export const requireUser = async (): Promise<ActionUser> => {
+/**
+ * The signed-in user, for a server action. Throws for signed-out callers.
+ *
+ * Reads answer from the signed session cookie, which can be up to five
+ * minutes old (src/lib/auth.ts). `current` looks the session up in the
+ * database instead, so a session ended elsewhere (signed out on another
+ * device, or by a password reset) can no longer change anything.
+ */
+export const requireUser = async ({
+	current = false,
+}: { current?: boolean } = {}): Promise<ActionUser> => {
 	const requestHeaders = await headers();
-	const session = await auth().api.getSession({ headers: requestHeaders });
+	const session = await auth().api.getSession({
+		headers: requestHeaders,
+		query: { disableCookieCache: current },
+	});
 	if (!session) {
 		throw new ExpectedError("Unauthorized");
 	}
@@ -103,11 +115,12 @@ export const requireUser = async (): Promise<ActionUser> => {
  */
 
 /**
- * For server actions that write: requires a signed-in user and caps how
- * often they can change data. The message reaches the page's error text.
+ * For server actions that write: requires a signed-in user whose session is
+ * still current in the database, and caps how often they can change data.
+ * The message reaches the page's error text.
  */
 export const limitWrites = async (): Promise<ActionUser> => {
-	const user = await requireUser();
+	const user = await requireUser({ current: true });
 	const { success } = await cf().WRITE_LIMITER.limit({ key: user.userId });
 	if (!success) {
 		throw new ExpectedError(RATE_LIMITED_MESSAGE);

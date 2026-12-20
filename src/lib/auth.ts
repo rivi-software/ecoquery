@@ -1,11 +1,16 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 
 import { db } from "#/db";
 import * as schema from "#/db/schema";
 import { shardForNewUser } from "#/db/shard-routing";
 import { deleteUsageData } from "#/db/shards";
+import {
+	BREACHED_PASSWORD_MESSAGE,
+	checkBreachedPassword,
+} from "#/lib/breached-password";
 import {
 	NO_PROVIDER_TOKENS,
 	refuseUnverifiedEmail,
@@ -43,6 +48,36 @@ const escapeHtml = (value: string) =>
 		.replaceAll("<", "&lt;")
 		.replaceAll(">", "&gt;")
 		.replaceAll('"', "&quot;");
+
+/**
+ * The endpoints that set a password, and the body field each takes it in.
+ * A password known from data breaches is refused on each of them.
+ */
+const NEW_PASSWORD_FIELDS: Readonly<Record<string, string>> = {
+	"/sign-up/email": "password",
+	"/change-password": "newPassword",
+	"/reset-password": "newPassword",
+};
+
+/**
+ * Refuses a new password that Have I Been Pwned lists (src/lib/breached-password.ts).
+ * When the service can't be asked, the password is let through: an outage
+ * there shouldn't stop anyone signing up or resetting their password.
+ */
+const refuseBreachedPassword = createAuthMiddleware(async (ctx) => {
+	const field = NEW_PASSWORD_FIELDS[ctx.path];
+	const password: unknown = field ? ctx.body?.[field] : undefined;
+	if (typeof password !== "string" || password.length === 0) {
+		return;
+	}
+	const verdict = await checkBreachedPassword(password);
+	if (verdict === "unknown") {
+		console.warn("Could not check the password against Have I Been Pwned");
+	}
+	if (verdict === "breached") {
+		throw new APIError("BAD_REQUEST", { message: BREACHED_PASSWORD_MESSAGE });
+	}
+});
 
 /** Sends a password reset link. A failure is logged, never shown. */
 const sendResetEmail = async (to: string, name: string, url: string) => {
@@ -165,6 +200,7 @@ const createAuth = () => {
 				"/delete-user": { window: 60, max: 10 },
 			},
 		},
+		hooks: { before: refuseBreachedPassword },
 		advanced: {
 			// Behind Cloudflare the visitor's address is in this header.
 			ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] },

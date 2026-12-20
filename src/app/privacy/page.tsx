@@ -7,7 +7,7 @@ import { OPERATOR, seo } from "#/lib/site";
 const STORED = [
 	[
 		"Your account",
-		"Name, email address, and a hashed password if you have one.",
+		"Name, email address, and a hashed password if you have one. When you choose a password, the site checks it isn't known from data breaches by sending the first 5 of the 40 characters of its SHA-1 hash to Have I Been Pwned. That is never enough to tell your password or who you are, and it comes from this site, not your browser.",
 	],
 	[
 		"GitHub sign-in",
