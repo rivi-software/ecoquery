@@ -24,4 +24,24 @@ describe(sameSitePath, () => {
 			expect(sameSitePath(elsewhere, "/dashboard")).toBe("/dashboard");
 		}
 	});
+
+	it("refuses other sites hidden behind characters browsers drop", () => {
+		// Browsers remove tabs and line breaks from an address before reading
+		// it, so each of these is //example.com/ by the time it is followed.
+		for (const elsewhere of [
+			"/\t/example.com/",
+			"/\n/example.com/",
+			"/\r\n/example.com/",
+			"/\t\\example.com/",
+			"\t//example.com/",
+		]) {
+			expect(sameSitePath(elsewhere, "/dashboard")).toBe("/dashboard");
+		}
+	});
+
+	it("keeps the path's hash", () => {
+		expect(sameSitePath("/settings#agents", "/dashboard")).toBe(
+			"/settings#agents"
+		);
+	});
 });
