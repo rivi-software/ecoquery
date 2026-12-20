@@ -92,7 +92,11 @@ const respond = async (request: NextRequest): Promise<Response> => {
 
 export const proxy = async (request: NextRequest): Promise<Response> => {
 	try {
-		return withSecurityHeaders(await respond(request), request.url);
+		return withSecurityHeaders(
+			await respond(request),
+			request.url,
+			process.env.NODE_ENV === "development"
+		);
 	} catch (error) {
 		reportServerError(error, request.headers);
 		throw error;

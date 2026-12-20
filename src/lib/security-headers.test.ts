@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+	CONTENT_SECURITY_POLICY,
 	HSTS,
 	SECURITY_HEADERS,
 	withSecurityHeaders,
@@ -28,6 +29,44 @@ describe(withSecurityHeaders, () => {
 		);
 		expect(response.headers.has("strict-transport-security")).toBeFalsy();
 		expect(response.headers.get("x-frame-options")).toBe("DENY");
+	});
+
+	it("lets pages load code and connect only to this site and Turnstile", () => {
+		const policy = new Map(
+			CONTENT_SECURITY_POLICY.split("; ").map((directive) => {
+				const [name, ...sources] = directive.split(" ");
+				return [name, sources];
+			})
+		);
+		expect({
+			default: policy.get("default-src"),
+			script: policy.get("script-src"),
+			connect: policy.get("connect-src"),
+			frame: policy.get("frame-src"),
+			framedBy: policy.get("frame-ancestors"),
+		}).toStrictEqual({
+			default: ["'self'"],
+			script: [
+				"'self'",
+				"'unsafe-inline'",
+				"https://challenges.cloudflare.com",
+			],
+			connect: ["'self'"],
+			frame: ["https://challenges.cloudflare.com"],
+			framedBy: ["'none'"],
+		});
+		expect(CONTENT_SECURITY_POLICY).not.toContain("unsafe-eval");
+	});
+
+	it("loosens the policy only for local development", () => {
+		const response = withSecurityHeaders(
+			new Response("ok"),
+			"http://localhost:3000/",
+			true
+		);
+		const policy = response.headers.get("content-security-policy") ?? "";
+		expect(policy).toContain("'unsafe-eval'");
+		expect(policy).toContain("connect-src 'self' ws:");
 	});
 
 	it("keeps a header the response set itself", () => {
