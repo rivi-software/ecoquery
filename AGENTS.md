@@ -60,6 +60,7 @@ Framework and bundle:
 - Link pages with `Link` from `src/components/link.tsx` and navigate from code with its `useNavigate`, not `next/link` or `router.push`: they drive the loading strip and the wipe between pages. A plain `<a>` is for downloads.
 - A component that uses hooks, event handlers or the browser needs `"use client"` at the top. Server pages can't pass functions to them as props.
 - Search parameters arrive as text (`?page=2` is `"2"`): read them with `src/lib/search-params.ts` in the page's `page.tsx`, and build addresses with `withSearch`.
+- The Content-Security-Policy (`src/lib/security-headers.ts`) only lets pages load from this site and Turnstile. Anything new loaded or called from another host in the browser (a script, frame, image, font or `fetch`) is blocked silently, with only a console error: add its host to the policy in the same change.
 - Don't wrap pages in React's `<ViewTransition>`: each section would get its own cross-fade and drop out of the wipe (`src/components/page-transition.tsx`).
 
 Local development:
