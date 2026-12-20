@@ -3,7 +3,6 @@
 import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 
-import { Basis } from "#/components/basis";
 import { InsightList } from "#/components/insight-list";
 import { Link } from "#/components/link";
 import { Receipt } from "#/components/receipt";
@@ -11,8 +10,9 @@ import type { SelectOption } from "#/components/select";
 import { Select } from "#/components/select";
 import { useUser } from "#/components/session";
 import { Slider } from "#/components/slider";
+import { SourceLinks } from "#/components/source-links";
 import { useGridIntensity, useSettings } from "#/components/use-settings";
-import { record } from "#/data";
+import type { Citations } from "#/data/schema";
 import { SOURCE_TYPES } from "#/data/schema";
 import type { InteractionKind } from "#/lib/impact";
 import {
@@ -59,12 +59,18 @@ const figure = (
 };
 
 /** The published figure for a model, where the dataset has one. */
-const PublishedFigure = ({ model }: { model: string | null }) => {
+const PublishedFigure = ({
+	citations,
+	model,
+}: {
+	citations: Citations;
+	model: string | null;
+}) => {
 	const basis = model ? modelInfo(model)?.basis : undefined;
-	if (!basis) {
+	const d = basis ? citations[basis] : undefined;
+	if (!d) {
 		return <span className="text-ink-soft">None published</span>;
 	}
-	const d = record(basis);
 	return (
 		<span>
 			<strong className="tabular-nums">
@@ -283,9 +289,11 @@ const UsageProfile = ({
 	);
 };
 
-const renderBasis = (ids: readonly string[]) => <Basis ids={ids} />;
-
-export const Insights = () => {
+/**
+ * @param citations The records the page can cite (`INSIGHT_BASIS`), from
+ * the server, so the browser doesn't load the whole dataset.
+ */
+export const Insights = ({ citations }: { citations: Citations }) => {
 	const user = useUser();
 	const { data } = useSuspenseQuery(dashboardQuery(user.id));
 	const settings = useSettings();
@@ -322,6 +330,9 @@ export const Insights = () => {
 	const potential = potentialSavingWh(insights);
 	const models = groupByModel(data.byModel);
 	const knownModels = models.filter((m) => m.model).length;
+	const renderBasis = (ids: readonly string[]) => (
+		<SourceLinks records={ids.flatMap((id) => citations[id] ?? [])} />
+	);
 	const co2 = (wh: number) => formatKgCo2(impactFromEnergy(wh, gPerKwh).co2g);
 
 	return (
@@ -390,7 +401,7 @@ export const Insights = () => {
 										{co2(m.energyWh)}
 									</td>
 									<td className="p-3">
-										<PublishedFigure model={m.model} />
+										<PublishedFigure citations={citations} model={m.model} />
 									</td>
 								</tr>
 							))}

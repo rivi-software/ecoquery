@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 
+import { citations } from "#/data";
+import { INSIGHT_BASIS } from "#/lib/insights";
 import { dashboardQuery } from "#/lib/queries";
 import { Prefetched } from "#/server/prefetch";
 import { requireSessionUser } from "#/server/session";
@@ -12,7 +14,7 @@ const InsightsPage = async () => {
 	const user = await requireSessionUser();
 	return (
 		<Prefetched queries={[dashboardQuery(user.id)]}>
-			<Insights />
+			<Insights citations={citations(INSIGHT_BASIS)} />
 		</Prefetched>
 	);
 };

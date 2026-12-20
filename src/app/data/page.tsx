@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { JsonLd } from "#/components/json-ld";
-import { DATASET, DATASET_COMPILED, SOURCE_COUNT } from "#/data";
+import { DATASET, DATASET_COMPILED, figureOf, SOURCE_COUNT } from "#/data";
 import { datasetStructuredData, seo } from "#/lib/site";
 
 import { DataPage } from "./data-page";
@@ -17,7 +17,11 @@ const Data = () => (
 				records: DATASET.length,
 			})}
 		/>
-		<DataPage />
+		<DataPage
+			compiled={DATASET_COMPILED}
+			records={DATASET.map(figureOf)}
+			sourceCount={SOURCE_COUNT}
+		/>
 	</>
 );
 

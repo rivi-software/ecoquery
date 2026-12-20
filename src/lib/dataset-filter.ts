@@ -3,7 +3,7 @@
  * with or without company self-reports.
  */
 
-import type { Datum, SourceType, Topic } from "#/data/schema";
+import type { Figure, SourceType, Topic } from "#/data/schema";
 import { SOURCE_TYPES, TOPICS } from "#/data/schema";
 
 export interface DatasetFilter {
@@ -25,7 +25,7 @@ export const searchWords = (query: string): string[] =>
 	fold(query).split(SPACES).filter(Boolean);
 
 /** Everything a search looks through for one record. */
-const searchText = (d: Datum): string =>
+const searchText = (d: Figure): string =>
 	fold(
 		[
 			d.metric,
@@ -40,8 +40,8 @@ const searchText = (d: Datum): string =>
 		].join(" ")
 	);
 
-const cache = new WeakMap<Datum, string>();
-const cachedSearchText = (d: Datum): string => {
+const cache = new WeakMap<Figure, string>();
+const cachedSearchText = (d: Figure): string => {
 	let text = cache.get(d);
 	if (text === undefined) {
 		text = searchText(d);
@@ -51,16 +51,16 @@ const cachedSearchText = (d: Datum): string => {
 };
 
 /** Every word of the search appears somewhere in the record, in any order. */
-export const matchesSearch = (d: Datum, words: readonly string[]): boolean => {
+export const matchesSearch = (d: Figure, words: readonly string[]): boolean => {
 	const text = cachedSearchText(d);
 	return words.every((word) => text.includes(word));
 };
 
 /** Records that pass the search and the self-report choice, any topic. */
-export const filterIgnoringTopic = (
-	data: readonly Datum[],
+export const filterIgnoringTopic = <T extends Figure>(
+	data: readonly T[],
 	{ hideVendor, query }: Pick<DatasetFilter, "hideVendor" | "query">
-): Datum[] => {
+): T[] => {
 	const words = searchWords(query);
 	return data.filter(
 		(d) =>
@@ -69,7 +69,7 @@ export const filterIgnoringTopic = (
 };
 
 /** How many records each topic has, in the order topics are listed. */
-export const countByTopic = (data: readonly Datum[]): Map<Topic, number> => {
+export const countByTopic = (data: readonly Figure[]): Map<Topic, number> => {
 	const counts = new Map<Topic, number>();
 	for (const d of data) {
 		counts.set(d.topic, (counts.get(d.topic) ?? 0) + 1);
@@ -79,7 +79,7 @@ export const countByTopic = (data: readonly Datum[]): Map<Topic, number> => {
 
 /** How many records each kind of publisher has, most first. */
 export const countBySource = (
-	data: readonly Datum[]
+	data: readonly Figure[]
 ): [SourceType, number][] => {
 	const counts = new Map<SourceType, number>();
 	for (const d of data) {

@@ -168,6 +168,11 @@ const HOW: Record<Advice, Partial<Record<Role, How>> & { default: How }> = {
 	},
 };
 
+/** Every dataset record a step rests on, whichever the role. */
+export const ADVICE_BASIS: readonly string[] = Object.values(HOW).flatMap(
+	(byRole) => Object.values(byRole).flatMap((how) => how?.basis ?? [])
+);
+
 /** How to make a change, for someone in this role. */
 export const howFor = (advice: Advice, role: Role): How =>
 	HOW[advice][role] ?? HOW[advice].default;
