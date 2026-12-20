@@ -1,5 +1,6 @@
 "use client";
 
+import { queryOptions, useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import {
 	useCallback,
@@ -17,8 +18,13 @@ import { PixelIcon } from "#/components/pixel-icon";
 import type { SelectOption } from "#/components/select";
 import { Select } from "#/components/select";
 import { ShareBar } from "#/components/share-bar";
-import { DATASET, DATASET_COMPILED, SOURCE_COUNT } from "#/data";
-import type { Datum, SourceType, Topic } from "#/data/schema";
+import type {
+	Datum,
+	Figure,
+	FigureNotes,
+	SourceType,
+	Topic,
+} from "#/data/schema";
 import { formatAlso, formatValue, SOURCE_TYPES, TOPICS } from "#/data/schema";
 import { track } from "#/lib/analytics";
 import {
@@ -38,24 +44,51 @@ interface DataSearch {
 }
 
 const TOPIC_KEYS = Object.keys(TOPICS) as Topic[];
-const TOPICS_PRESENT = TOPIC_KEYS.filter((t) =>
-	DATASET.some((d) => d.topic === t)
-);
-const BY_SOURCE = countBySource(DATASET);
-const SELF_REPORTS = DATASET.filter((d) => d.source.type === "vendor").length;
-const INDEPENDENT_SHARE = Math.round(
-	((DATASET.length - SELF_REPORTS) / DATASET.length) * 100
-);
-const CHECKED_SHARE = Math.round(
-	(DATASET.filter((d) => d.verified).length / DATASET.length) * 100
-);
 
-const HEADLINE_STATS = [
-	{ label: "published figures", value: String(DATASET.length) },
-	{ label: "source documents", value: String(SOURCE_COUNT) },
-	{ label: "from independent sources", value: `${INDEPENDENT_SHARE}%` },
-	{ label: "read at the source", value: `${CHECKED_SHARE}%` },
-] as const;
+/** Counts the page shows about the whole dataset */
+const describeDataset = (records: readonly Figure[], sourceCount: number) => {
+	const selfReports = records.filter((d) => d.source.type === "vendor").length;
+	const share = (n: number) => `${Math.round((n / records.length) * 100)}%`;
+	return {
+		bySource: countBySource(records),
+		headline: [
+			{ label: "published figures", value: String(records.length) },
+			{ label: "source documents", value: String(sourceCount) },
+			{
+				label: "from independent sources",
+				value: share(records.length - selfReports),
+			},
+			{
+				label: "read at the source",
+				value: share(records.filter((d) => d.verified).length),
+			},
+		],
+		selfReports,
+		topics: TOPIC_KEYS.filter((t) => records.some((d) => d.topic === t)),
+		total: records.length,
+	};
+};
+
+type DatasetDescription = ReturnType<typeof describeDataset>;
+
+/**
+ * What each source counted and its limits, by record id. The page leaves
+ * these out until someone opens a figure, then loads them all at once.
+ */
+const notesQuery = queryOptions({
+	queryFn: async (): Promise<Map<string, FigureNotes>> => {
+		const response = await fetch("/data.json");
+		if (!response.ok) {
+			throw new Error(`Loading /data.json failed with ${response.status}`);
+		}
+		const { records } = (await response.json()) as { records: Datum[] };
+		return new Map(
+			records.map(({ boundary, caveats, id }) => [id, { boundary, caveats }])
+		);
+	},
+	queryKey: ["dataset-notes"],
+	staleTime: Number.POSITIVE_INFINITY,
+});
 
 const figures = (n: number) => `${n} ${n === 1 ? "figure" : "figures"}`;
 
@@ -69,11 +102,88 @@ const SourceLabel = ({ type }: { type: SourceType }) =>
 		<span className="caption whitespace-nowrap">{SOURCE_TYPES[type]}</span>
 	);
 
-const Record = ({ d }: { d: Datum }) => {
+/** What the source counted and its limits, once they have loaded */
+const FigureNotesList = ({ id }: { id: string }) => {
+	const { data, isError, refetch } = useQuery(notesQuery);
+	if (isError) {
+		return (
+			<p className="m-0">
+				What the source counted didn&apos;t load.{" "}
+				<button
+					className="link cursor-pointer"
+					onClick={() => refetch()}
+					type="button"
+				>
+					Try again
+				</button>
+			</p>
+		);
+	}
+	const notes = data?.get(id);
+	if (!notes) {
+		return (
+			<p className="text-ink-soft m-0">Loading what the source counted…</p>
+		);
+	}
+	return (
+		<>
+			<div>
+				<dt className="caption mb-1">What it counts</dt>
+				<dd className="m-0">{notes.boundary}</dd>
+			</div>
+			{Boolean(notes.caveats) && (
+				<div>
+					<dt className="caption mb-1">Limits and criticism</dt>
+					<dd className="m-0">{notes.caveats}</dd>
+				</div>
+			)}
+		</>
+	);
+};
+
+/** The quote, its source and notes, drawn only once a figure is opened */
+const FigureBody = ({ d }: { d: Figure }) => (
+	<div className="bg-card grid gap-6 px-1 pt-2 pb-6 wrap-anywhere sm:px-3 lg:grid-cols-[3fr_2fr]">
+		<figure className="m-0">
+			<blockquote className="m-0 border-l-4 pl-4 text-lg leading-relaxed">
+				“{d.quote}”
+			</blockquote>
+			<figcaption className="data mt-3 pl-5">
+				<a
+					className="link"
+					href={d.source.url}
+					rel="noopener noreferrer"
+					target="_blank"
+				>
+					{d.source.title}
+				</a>
+				<span className="text-ink-soft">
+					{" "}
+					· {d.source.publisher}, {d.source.published}
+				</span>
+			</figcaption>
+		</figure>
+		<dl aria-live="polite" className="m-0 grid content-start gap-4 text-sm">
+			<FigureNotesList id={d.id} />
+			<div className="data text-ink-soft flex flex-wrap gap-x-4">
+				{Boolean(d.yearOfData) && <span>Figure describes {d.yearOfData}</span>}
+				<span>
+					Record <code>{d.id}</code>
+				</span>
+			</div>
+		</dl>
+	</div>
+);
+
+const Record = ({ d }: { d: Figure }) => {
 	const also = formatAlso(d);
+	const [open, setOpen] = useState(false);
 	return (
 		<li className="border-t-2 first:border-t-0">
-			<details className="group">
+			<details
+				className="group"
+				onToggle={(event) => setOpen(event.currentTarget.open)}
+			>
 				<summary className="hover:bg-card group-open:bg-card grid cursor-pointer list-none grid-cols-[1fr_auto] items-start gap-x-4 gap-y-3 px-1 py-4 wrap-anywhere marker:hidden sm:grid-cols-[1fr_auto_auto] sm:gap-x-6 sm:px-3 [&::-webkit-details-marker]:hidden">
 					<span>
 						<span className="block">
@@ -111,68 +221,32 @@ const Record = ({ d }: { d: Datum }) => {
 						/>
 					</span>
 				</summary>
-				<div className="bg-card grid gap-6 px-1 pt-2 pb-6 wrap-anywhere sm:px-3 lg:grid-cols-[3fr_2fr]">
-					<figure className="m-0">
-						<blockquote className="m-0 border-l-4 pl-4 text-lg leading-relaxed">
-							“{d.quote}”
-						</blockquote>
-						<figcaption className="data mt-3 pl-5">
-							<a
-								className="link"
-								href={d.source.url}
-								rel="noopener noreferrer"
-								target="_blank"
-							>
-								{d.source.title}
-							</a>
-							<span className="text-ink-soft">
-								{" "}
-								· {d.source.publisher}, {d.source.published}
-							</span>
-						</figcaption>
-					</figure>
-					<dl className="m-0 grid content-start gap-4 text-sm">
-						<div>
-							<dt className="caption mb-1">What it counts</dt>
-							<dd className="m-0">{d.boundary}</dd>
-						</div>
-						{Boolean(d.caveats) && (
-							<div>
-								<dt className="caption mb-1">Limits and criticism</dt>
-								<dd className="m-0">{d.caveats}</dd>
-							</div>
-						)}
-						<div className="data text-ink-soft flex flex-wrap gap-x-4">
-							{Boolean(d.yearOfData) && (
-								<span>Figure describes {d.yearOfData}</span>
-							)}
-							<span>
-								Record <code>{d.id}</code>
-							</span>
-						</div>
-					</dl>
-				</div>
+				{open && <FigureBody d={d} />}
 			</details>
 		</li>
 	);
 };
 
-const SourcePanel = () => (
+const SourcePanel = ({
+	dataset: { bySource, selfReports, total },
+}: {
+	dataset: DatasetDescription;
+}) => (
 	<aside className="panel self-start p-5 sm:p-6">
 		<h2 className="caption m-0">Who the figures come from</h2>
 		<div className="mt-4 flex h-3 border-2" role="presentation">
 			<div
 				className="bg-ink h-full"
-				style={{ width: `${100 - (SELF_REPORTS / DATASET.length) * 100}%` }}
+				style={{ width: `${100 - (selfReports / total) * 100}%` }}
 			/>
 			<div className="bg-stamp h-full flex-1" />
 		</div>
 		<p className="data mt-2 mb-0 flex justify-between gap-4">
-			<span>{DATASET.length - SELF_REPORTS} independent</span>
-			<span className="text-stamp">{SELF_REPORTS} self-reported</span>
+			<span>{total - selfReports} independent</span>
+			<span className="text-stamp">{selfReports} self-reported</span>
 		</p>
 		<ul className="m-0 mt-5 grid list-none gap-2 border-t-2 p-0 pt-4">
-			{BY_SOURCE.map(([type, n]) => (
+			{bySource.map(([type, n]) => (
 				<li
 					className="grid grid-cols-[1fr_4.5rem_2rem] items-center gap-3 text-sm"
 					key={type}
@@ -181,7 +255,7 @@ const SourcePanel = () => (
 					<span className="dither-25 h-2">
 						<span
 							className={`block h-full ${type === "vendor" ? "bg-stamp" : "bg-ink"}`}
-							style={{ width: `${(n / BY_SOURCE[0][1]) * 100}%` }}
+							style={{ width: `${(n / bySource[0][1]) * 100}%` }}
 						/>
 					</span>
 					<span className="data text-right">{n}</span>
@@ -195,11 +269,13 @@ const TopicList = ({
 	counts,
 	onChange,
 	topic,
+	topics,
 	total,
 }: {
 	counts: Map<Topic, number>;
 	onChange: (topic: Topic | "all") => void;
 	topic: Topic | "all";
+	topics: readonly Topic[];
 	total: number;
 }) => (
 	<nav
@@ -208,7 +284,7 @@ const TopicList = ({
 	>
 		<p className="caption m-0 mb-3">Topics</p>
 		<ul className="topic-list">
-			{(["all", ...TOPICS_PRESENT] as const).map((t) => {
+			{(["all", ...topics] as const).map((t) => {
 				const n = t === "all" ? total : (counts.get(t) ?? 0);
 				return (
 					<li key={t}>
@@ -248,7 +324,24 @@ const useDataSearch = (): DataSearch => {
 	};
 };
 
-export const DataPage = () => {
+/**
+ * @param compiled When the dataset was compiled, YYYY-MM
+ * @param records Every figure, without the notes that load when one opens
+ * @param sourceCount Distinct documents the figures come from
+ */
+export const DataPage = ({
+	compiled,
+	records,
+	sourceCount,
+}: {
+	compiled: string;
+	records: readonly Figure[];
+	sourceCount: number;
+}) => {
+	const dataset = useMemo(
+		() => describeDataset(records, sourceCount),
+		[records, sourceCount]
+	);
 	const search = useDataSearch();
 	const topic: Topic | "all" = isTopic(search.topic) ? search.topic : "all";
 	const hideVendor = search.selfReports === "hidden";
@@ -282,8 +375,8 @@ export const DataPage = () => {
 	}, [query, addressQuery, writeSearch]);
 
 	const matching = useMemo(
-		() => filterIgnoringTopic(DATASET, { hideVendor, query: deferredQuery }),
-		[hideVendor, deferredQuery]
+		() => filterIgnoringTopic(records, { hideVendor, query: deferredQuery }),
+		[records, hideVendor, deferredQuery]
 	);
 	const counts = useMemo(() => countByTopic(matching), [matching]);
 	const shown =
@@ -292,7 +385,7 @@ export const DataPage = () => {
 
 	const topicOptions: SelectOption<Topic | "all">[] = [
 		{ hint: String(matching.length), label: "All topics", value: "all" },
-		...TOPICS_PRESENT.map((t) => ({
+		...dataset.topics.map((t) => ({
 			hint: String(counts.get(t) ?? 0),
 			label: TOPICS[t],
 			value: t,
@@ -335,7 +428,7 @@ export const DataPage = () => {
 						what it left out.
 					</p>
 					<dl className="m-0 mt-8 grid grid-cols-2 border-2 sm:grid-cols-4">
-						{HEADLINE_STATS.map(({ label, value }, i) => (
+						{dataset.headline.map(({ label, value }, i) => (
 							<div
 								className={`grid content-start gap-1.5 p-4 ${i % 2 === 1 ? "border-l-2" : ""} ${i >= 2 ? "border-t-2 sm:border-t-0" : ""} ${i === 2 ? "sm:border-l-2" : ""}`}
 								key={label}
@@ -378,7 +471,7 @@ export const DataPage = () => {
 						</a>
 					</div>
 					<p className="data mt-3 mb-0">
-						Compiled {DATASET_COMPILED} by {OPERATOR.name} ·{" "}
+						Compiled {compiled} by {OPERATOR.name} ·{" "}
 						<Link className="link" href="/terms#the-dataset">
 							{DATASET_LICENSE.name}
 						</Link>{" "}
@@ -390,7 +483,7 @@ export const DataPage = () => {
 					<ShareBar className="mt-6" page="data" />
 				</div>
 
-				<SourcePanel />
+				<SourcePanel dataset={dataset} />
 			</header>
 
 			<div className="grid gap-x-12 lg:grid-cols-[15rem_1fr]">
@@ -398,6 +491,7 @@ export const DataPage = () => {
 					counts={counts}
 					onChange={chooseTopic}
 					topic={topic}
+					topics={dataset.topics}
 					total={matching.length}
 				/>
 
@@ -432,7 +526,7 @@ export const DataPage = () => {
 								Hide company self-reports
 							</Checkbox>
 							<span aria-live="polite" className="data whitespace-nowrap">
-								{shown.length} of {figures(DATASET.length)}
+								{shown.length} of {figures(dataset.total)}
 							</span>
 						</div>
 					</search>
@@ -455,7 +549,7 @@ export const DataPage = () => {
 						</div>
 					)}
 
-					{(topic === "all" ? TOPICS_PRESENT : [topic]).map((t) => {
+					{(topic === "all" ? dataset.topics : [topic]).map((t) => {
 						const rows = shown.filter((d) => d.topic === t);
 						if (rows.length === 0) {
 							return null;
@@ -479,7 +573,7 @@ export const DataPage = () => {
 
 					{filtered && shown.length > 0 && (
 						<p className="data mt-8 mb-0">
-							Showing {shown.length} of {figures(DATASET.length)}.{" "}
+							Showing {shown.length} of {figures(dataset.total)}.{" "}
 							<button
 								className="link cursor-pointer"
 								onClick={clearFilters}

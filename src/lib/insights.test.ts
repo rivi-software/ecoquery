@@ -5,6 +5,7 @@ import { estimateEnergyWh, INTERACTION_TYPES } from "./impact";
 import type { ModelRow, ToolRow, UsageSummary } from "./insights";
 import {
 	buildInsights,
+	INSIGHT_BASIS,
 	standardPromptsPerDay,
 	whatIfSavingWh,
 } from "./insights";
@@ -307,5 +308,17 @@ describe("what if", () => {
 				(INTERACTION_TYPES["text-reasoning"].whPerUnit -
 					INTERACTION_TYPES["text-standard"].whPerUnit)
 		);
+	});
+});
+
+describe("records the Insights page can cite", () => {
+	it.each([
+		["agent turns", summary([agentRow(200)])],
+		["video", summary([row("video", 4, "sora")])],
+		["reasoning", summary([row("text-reasoning", 100, "o3")])],
+		["images", summary([row("image", 40)], { role: "creative" })],
+	])("include every source a tip cites (%s)", (_name, s) => {
+		const cited = buildInsights(s).flatMap((i) => i.basis ?? []);
+		expect(cited.filter((id) => !INSIGHT_BASIS.includes(id))).toStrictEqual([]);
 	});
 });

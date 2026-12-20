@@ -73,6 +73,29 @@ export interface Datum {
 	yearOfData: number | null;
 }
 
+/**
+ * A record without what the source counted and its limits, the longest
+ * parts. The data page lists and searches these, and loads the rest when
+ * someone opens a figure.
+ */
+export type Figure = Omit<Datum, "boundary" | "caveats">;
+
+/** The parts of a record the data page loads when a figure is opened. */
+export type FigureNotes = Pick<Datum, "boundary" | "caveats">;
+
+/**
+ * What a page needs to show a cited figure and link its source, so it can
+ * get a few of these from the server instead of loading the dataset.
+ */
+export interface Citation extends Pick<
+	Datum,
+	"high" | "id" | "low" | "subject" | "unit" | "value"
+> {
+	source: Pick<Datum["source"], "publisher" | "type" | "url">;
+}
+
+export type Citations = Readonly<Record<string, Citation>>;
+
 const num = (v: number) =>
 	v.toLocaleString("en", { maximumSignificantDigits: 4 });
 

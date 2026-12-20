@@ -12,7 +12,7 @@
  * what their usage points to.
  */
 import type { Advice } from "./advice";
-import { howFor } from "./advice";
+import { ADVICE_BASIS, howFor } from "./advice";
 import type { InteractionKind } from "./impact";
 import {
 	AGENT_SESSION,
@@ -20,7 +20,7 @@ import {
 	INTERACTION_TYPES,
 	totalWhPerUnit,
 } from "./impact";
-import { modelInfo, modelLabel } from "./models";
+import { MODELS, modelInfo, modelLabel } from "./models";
 import type { MonthRow } from "./months";
 import { daysInMonth } from "./months";
 import type { Role } from "./role";
@@ -97,6 +97,19 @@ export interface Insight {
 /** Energy to answer one request, without the training share. */
 const answerWh = (kind: string): number =>
 	INTERACTION_TYPES[kind as InteractionKind]?.whPerUnit ?? 0;
+
+/**
+ * Every dataset record the Insights page can cite: the sources behind a tip
+ * and each model's published figure. The page gets just these from the
+ * server, not the whole dataset.
+ */
+export const INSIGHT_BASIS: readonly string[] = [
+	...new Set([
+		...ADVICE_BASIS,
+		...AGENT_SESSION.basis,
+		...MODELS.flatMap((m) => (m.basis ? [m.basis] : [])),
+	]),
+];
 
 const isKind = (kind: string): kind is InteractionKind =>
 	kind in INTERACTION_TYPES;
