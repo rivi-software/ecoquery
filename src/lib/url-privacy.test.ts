@@ -69,4 +69,40 @@ describe(stripQueryStrings, () => {
 			$is_identified: false,
 		});
 	});
+
+	it("cleans URLs used as keys, as in heatmap data", () => {
+		const properties = {
+			$heatmap_data: {
+				"https://ecoquery.eu/reset-password?token=abc123": [{ x: 1, y: 2 }],
+				"https://ecoquery.eu/data": [{ x: 3, y: 4 }],
+			},
+		};
+
+		stripQueryStrings(properties);
+
+		expect(properties).toStrictEqual({
+			$heatmap_data: {
+				"https://ecoquery.eu/reset-password": [{ x: 1, y: 2 }],
+				"https://ecoquery.eu/data": [{ x: 3, y: 4 }],
+			},
+		});
+	});
+
+	it("keeps every click when two keys turn out to be the same page", () => {
+		const properties = {
+			$heatmap_data: {
+				"https://ecoquery.eu/data?q=google": [{ x: 1 }],
+				"https://ecoquery.eu/data": [{ x: 2 }],
+				"https://ecoquery.eu/data?q=water": [{ x: 3 }],
+			},
+		};
+
+		stripQueryStrings(properties);
+
+		expect(properties).toStrictEqual({
+			$heatmap_data: {
+				"https://ecoquery.eu/data": [{ x: 2 }, { x: 1 }, { x: 3 }],
+			},
+		});
+	});
 });
