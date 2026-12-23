@@ -1,4 +1,8 @@
-import type { BeforeSendFn, CaptureResult, PostHog } from "posthog-js";
+import type {
+	BeforeSendFn,
+	CaptureResult,
+	PostHog,
+} from "posthog-js/dist/module.slim";
 import {
 	afterAll,
 	beforeAll,
@@ -38,7 +42,7 @@ const posthog = vi.hoisted(() => ({
 }));
 
 // A stand-in for the few methods analytics calls, not a whole client
-vi.mock<{ default: unknown }>(import("posthog-js"), () => ({
+vi.mock<{ default: unknown }>(import("posthog-js/dist/module.slim"), () => ({
 	default: posthog,
 }));
 vi.mock(import("posthog-js/dist/exception-autocapture"), () => ({}));

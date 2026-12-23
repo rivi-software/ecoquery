@@ -107,7 +107,9 @@ export const Website = Cloudflare.Website.Nextjs(
 			// things up by default. public/_headers has their headers.
 			assets: { runWorkerFirst: false },
 			// The same build as `npm run build`: the link-preview images, then Next.js.
-			openNext: { buildCommand: "npm run build" },
+			// Minified: Cloudflare loads and compiles the whole Worker each time it
+			// starts a new copy, and whoever asked for that page waits for it.
+			openNext: { buildCommand: "npm run build", minify: true },
 			// `npm run dev` runs `next dev`, with hot reloading. `npm run preview`
 			// builds the Worker as a deploy would and runs that in workerd, the
 			// runtime Cloudflare uses. Both use local stand-ins for the bindings below.

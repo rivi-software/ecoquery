@@ -3,9 +3,9 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 
 import { toShard } from "#/db/shard-routing";
-import { auth } from "#/lib/auth";
 import { ExpectedError } from "#/lib/expected-error";
 import { REQUEST_PATH_HEADER } from "#/lib/request-url";
+import { hasSessionCookie } from "#/lib/session-cookie";
 
 import { cf } from "./cloudflare";
 import { withD1Sessions } from "./d1-sessions";
@@ -32,13 +32,26 @@ export interface Session {
 }
 
 /**
+ * Better Auth, loaded when a request first needs it, so pages for visitors
+ * who aren't signed in never wait for it (src/lib/session-cookie.ts).
+ */
+const loadAuth = async () => {
+	const { auth } = await import("#/lib/auth");
+	return auth();
+};
+
+/**
  * The current session, or null when signed out. Looked up once per request,
  * however many layouts and pages ask.
  */
-export const getSession = cache((): Promise<Session | null> =>
-	withD1Sessions(async () => {
-		const requestHeaders = await headers();
-		const session = await auth().api.getSession({ headers: requestHeaders });
+export const getSession = cache(async (): Promise<Session | null> => {
+	const requestHeaders = await headers();
+	if (!hasSessionCookie(requestHeaders)) {
+		return null;
+	}
+	return await withD1Sessions(async () => {
+		const auth = await loadAuth();
+		const session = await auth.api.getSession({ headers: requestHeaders });
 		if (!session) {
 			return null;
 		}
@@ -51,8 +64,8 @@ export const getSession = cache((): Promise<Session | null> =>
 				analyticsAnonymous: session.user.analyticsAnonymous === true,
 			},
 		};
-	})
-);
+	});
+});
 
 /**
  * The signed-in person, for a page only they can open. Signed-out visitors
@@ -96,7 +109,8 @@ export const requireUser = async ({
 	current = false,
 }: { current?: boolean } = {}): Promise<ActionUser> => {
 	const requestHeaders = await headers();
-	const session = await auth().api.getSession({
+	const auth = await loadAuth();
+	const session = await auth.api.getSession({
 		headers: requestHeaders,
 		query: { disableCookieCache: current },
 	});
