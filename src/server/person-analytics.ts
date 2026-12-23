@@ -8,7 +8,7 @@
  */
 
 import type { EventProperties } from "#/lib/analytics";
-import { POSTHOG_KEY } from "#/lib/analytics";
+import { POSTHOG_KEY } from "#/lib/posthog-key";
 import { isDev, release } from "#/lib/release";
 import { SITE_URL } from "#/lib/site";
 import type { AgentUser } from "#/server/agent";
@@ -53,7 +53,7 @@ export const capturePersonEvent = (
 	const { distinctId, anonymous } = personFor(agentUser);
 	const send = async () => {
 		try {
-			const { PostHog } = await import("posthog-node");
+			const { PostHog } = await import("posthog-node/edge");
 			const posthog = new PostHog(POSTHOG_KEY, {
 				host: `https://${POSTHOG_API_HOST}`,
 				flushAt: 1,

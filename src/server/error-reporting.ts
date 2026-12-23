@@ -1,9 +1,9 @@
 import { headers } from "next/headers";
 
-import { POSTHOG_KEY } from "#/lib/analytics";
 import type { Audience } from "#/lib/audience";
 import { requestAudience } from "#/lib/audience";
 import { isReportable } from "#/lib/expected-error";
+import { POSTHOG_KEY } from "#/lib/posthog-key";
 import { isDev, release } from "#/lib/release";
 import { REQUEST_URL_HEADER } from "#/lib/request-url";
 import { SITE_URL } from "#/lib/site";
@@ -87,8 +87,10 @@ export const reportServerError = (
 		if (!onLiveSite(properties)) {
 			return;
 		}
-		// Loaded on first use: about 500 kB the Worker needn't parse at startup
-		const { PostHog } = await import("posthog-node");
+		// Loaded on first use, so requests that go well never run it. The build
+		// for Workers: the one for Node.js reads the source file around each line
+		// of the stack, which never finishes in a Worker, and the report is lost.
+		const { PostHog } = await import("posthog-node/edge");
 		// One client per report, as PostHog advises for Workers: nothing is shared
 		// between requests, and the event is sent at once instead of batched.
 		const posthog = new PostHog(POSTHOG_KEY, {

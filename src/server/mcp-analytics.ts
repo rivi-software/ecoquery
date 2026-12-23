@@ -18,10 +18,10 @@
 import type { PostHogMCP } from "@posthog/mcp";
 import { ZodError } from "zod";
 
-import { POSTHOG_KEY } from "#/lib/analytics";
 import { ExpectedError } from "#/lib/expected-error";
 import type { McpObserver } from "#/lib/mcp";
 import { SERVER_INFO } from "#/lib/mcp";
+import { POSTHOG_KEY } from "#/lib/posthog-key";
 import { isDev } from "#/lib/release";
 import type { AgentUser } from "#/server/agent";
 import { ApiError } from "#/server/agent";

@@ -10,6 +10,8 @@ import { SiteHeader } from "#/components/site-header";
 import { OPERATOR, SITE_METADATA, SOURCE_REPO } from "#/lib/site";
 import { getSession } from "#/server/session";
 
+import { FONT_CLASSES } from "./fonts";
+
 import "../styles.css";
 
 /**
@@ -67,6 +69,7 @@ const RootLayout = async ({ children }: { children: ReactNode }) => {
 	const session = await getSession();
 	return (
 		<html
+			className={FONT_CLASSES}
 			// Jumps between pages are instant; smooth scrolling is for links within one
 			data-scroll-behavior="smooth"
 			lang="en"

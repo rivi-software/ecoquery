@@ -1,13 +1,11 @@
-import type { CaptureResult, PostHog } from "posthog-js";
+import type { CaptureResult, PostHog } from "posthog-js/dist/module.slim";
 
 import type { Audience } from "#/lib/audience";
+import { POSTHOG_KEY } from "#/lib/posthog-key";
 import { isDev, release } from "#/lib/release";
 import { isServerErrorCopy } from "#/lib/server-error";
 import { SITE_URL } from "#/lib/site";
 import { stripQueryStrings, withoutQuery } from "#/lib/url-privacy";
-
-/** Public, write-only project key. It can only send events, not read them. */
-export const POSTHOG_KEY = "phc_qaGKgKokPYtK4TmAnYFHsA9dG8ZnTpwaNBQawEiJMnKn";
 
 /**
  * Events go to our own domain and are forwarded to PostHog's EU region by
@@ -179,6 +177,9 @@ const beforeSend = (event: CaptureResult | null): CaptureResult | null => {
  * them: it's the biggest part of PostHog, and nobody else needs it.
  */
 const startRecordings = async (posthog: PostHog): Promise<void> => {
+	if (typeof window === "undefined") {
+		return;
+	}
 	await import("posthog-js/dist/posthog-recorder");
 	posthog.startSessionRecording();
 };
@@ -220,21 +221,17 @@ const startRecordings = async (posthog: PostHog): Promise<void> => {
  * while the dev server restarts. None of it belongs with production's.
  */
 export const initAnalytics = (): Promise<PostHog> | undefined => {
-	if (
-		typeof window === "undefined" ||
-		isDev() ||
-		window.location.origin !== SITE_URL
-	) {
+	// On its own, so the build sees that the server never gets further and
+	// leaves PostHog out of the Worker.
+	if (typeof window === "undefined") {
 		return undefined;
 	}
-	client ??= Promise.all([
-		import("posthog-js"),
-		// Bundled, as PostHog would load these from its servers
-		import("posthog-js/dist/exception-autocapture"),
-		import("posthog-js/dist/web-vitals"),
-		import("posthog-js/dist/dead-clicks-autocapture"),
-	]).then(([{ default: posthog }]) => {
+	if (isDev() || window.location.origin !== SITE_URL) {
+		return undefined;
+	}
+	client ??= import("./posthog-browser").then(({ EXTENSIONS, posthog }) => {
 		posthog.init(POSTHOG_KEY, {
+			__extensionClasses: EXTENSIONS,
 			api_host: PROXY_PATH,
 			ui_host: "https://eu.posthog.com",
 			defaults: "2026-01-30",

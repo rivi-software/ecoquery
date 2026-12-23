@@ -53,6 +53,7 @@ Tooling:
 Framework and bundle:
 
 - Alchemy pins one exact version of `@opennextjs/cloudflare`, and that version only knows Next.js up to the release it was made for. A newer Next.js builds fine and then fails every request on the Worker ("e is not defined"). Upgrade `alchemy`, `@alchemy.run/*`, `@opennextjs/cloudflare` and `next` together, and run `npm run preview` before trusting it.
+- In the Worker, import `posthog-node/edge`, never `posthog-node`: the Node build looks for source files on disk to describe an error, and in the minified Worker the report is then never sent. Don't list it in `serverExternalPackages` either: `next build` passes, but bundling the Worker fails.
 - A `"use server"` module may only export async functions, and every export is callable from the browser. Constants and helpers that aren't meant as endpoints go in another module (`src/server/session.ts`, `src/lib/settings.ts`).
 - The Worker's bindings can't be read while a module loads, only during a request: call `cf()` (`src/server/cloudflare.ts`) inside functions. Clients built from bindings are made on first use (`lazy` in `src/lib/lazy.ts`, `auth()` in `src/lib/auth.ts`).
 - Server actions must not throw to the browser: Next.js replaces the message in production. Throw `ExpectedError` inside `runAction` and the message arrives; anything else arrives as "Something went wrong on our side" and is reported.
@@ -75,6 +76,8 @@ CSS:
 - `space-y-*` loses to `m-0` on children: stack with `grid gap-*`.
 - `sr-only` on a `<table>` still widens the page: put it on a wrapping `div`.
 - The `@font-face` stand-ins in `src/styles.css` were measured: re-measure if a font, its axes or weights change.
+- The fonts in `src/fonts/` hold only the weights and widths the site uses, and anything outside them silently shows as the nearest one. Widen the range in `scripts/fonts.mjs` and run `npm run fonts` before using a new one. A narrower or wider Bricolage Grotesque needs `--font-heading`: `--font-sans` has normal width only.
+- Don't preload fonts: they compete with the stylesheet, and on a slow phone pages appeared 90 to 280 ms later.
 
 Deploys:
 

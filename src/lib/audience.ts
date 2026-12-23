@@ -1,4 +1,4 @@
-import { getSessionCookie } from "better-auth/cookies";
+import { hasSessionCookie } from "#/lib/session-cookie";
 
 /**
  * Who an analytics event or error report comes from, sent as its `audience`
@@ -20,5 +20,5 @@ export const requestAudience = (headers: Headers): Audience => {
 	if (headers.has("authorization")) {
 		return "agent";
 	}
-	return getSessionCookie(headers) ? "signed_in" : "visitor";
+	return hasSessionCookie(headers) ? "signed_in" : "visitor";
 };
