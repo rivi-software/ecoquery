@@ -1408,6 +1408,138 @@
 		"caveats": "Table rows; columns are task, mean Wh, median Wh, 95th-percentile Wh per request. RAG median is 0.462 Wh. Same model and limits as the mean-versus-median record from this paper. No measured end-to-end RAG energy study with figures was found in this round."
 	},
 	{
+		"id": "text-inference-simple-law-1",
+		"topic": "text-inference",
+		"metric": "Energy of an agentic request compared with a non-agentic one",
+		"subject": "Llama 3.1 8B on NVIDIA H100, median GitHub Copilot agent request (68K tokens in) against a 5K-token request",
+		"value": 13,
+		"low": 4.8,
+		"high": 13,
+		"unit": "x energy per request",
+		"yearOfData": 2026,
+		"boundary": "GPU energy worked out with a model fitted to measurements of 13 models on H100 GPUs. High is without prompt caching; low is with 63K of the 68K tokens served from cache. No data-centre overhead or training.",
+		"source": {
+			"title": "The SIMPLE Law for Energy Cost of LLM Inference",
+			"publisher": "Pizzini Cavagna et al. (University of Bologna, CINECA), arXiv 2611.03330",
+			"type": "academic-preprint",
+			"url": "https://arxiv.org/html/2611.03330",
+			"published": "2026-11-16"
+		},
+		"quote": "Moving to agentic serving raises energy per request by 13.0 ×, as both prefill and KV-cache terms grow with input length; prefix caching removes most of the prefill cost ( − 93 %), but not KV-cache cost, so even a cached agentic request costs 4.8 × more.",
+		"verified": true,
+		"caveats": "Calculated from the paper's formula (average error about 12%), not measured on a live service. In joules: 138.1 J for the non-agentic request and 1,787.7 J for the uncached agentic one. One small model. Not peer reviewed."
+	},
+	{
+		"id": "text-inference-agentstop-1",
+		"topic": "text-inference",
+		"metric": "Energy per coding-agent task on a laptop",
+		"subject": "Qwen3-Coder-30B-A3B with mini-swe-agent, 500 SWE-Bench Verified tasks on an Apple M1 Max laptop",
+		"value": 2715.6,
+		"low": 1467.3,
+		"high": 3004.6,
+		"unit": "mWh per task",
+		"yearOfData": 2026,
+		"boundary": "Laptop CPU and GPU energy while the agent works, with the idle CPU's share subtracted. Low is the mean of solved tasks, high the mean of failed ones. No data-centre overhead, network or training.",
+		"source": {
+			"title": "AgentStop: Terminating Local AI Agents Early to Save Energy in Consumer Devices",
+			"publisher": "arXiv 2605.15206",
+			"type": "academic-preprint",
+			"url": "https://arxiv.org/html/2605.15206",
+			"published": "2026-05"
+		},
+		"quote": "Overall 500 (100%) 493.6 22.7k/7.4k 2715.6 [2492.2, 2938.9]",
+		"verified": true,
+		"caveats": "Table row: duration in seconds, tokens in/out, mean energy in mWh with its 95% interval. Only 18.8% of tasks were solved. A compact model on a laptop used about 2.7 Wh per task; the same benchmark took 967 kJ (269 Wh) with a stronger model on a two-GPU server (text-inference-luo-et-al-1). Not peer reviewed."
+	},
+	{
+		"id": "text-inference-librarian-1",
+		"topic": "text-inference",
+		"metric": "GPU energy per coding-agent task",
+		"subject": "Qwen3.6 models on one NVIDIA B200, software-engineering tasks: a single agent on the 35B-A3B model (low) to the HyperAgent multi-agent system on the 27B model (high)",
+		"value": null,
+		"low": 10.31,
+		"high": 121.84,
+		"unit": "kJ per task",
+		"yearOfData": 2026,
+		"boundary": "GPU energy above idle over a whole task (episode), prompt caching on. Excludes the rest of the server, idle power, data-centre overhead and training.",
+		"source": {
+			"title": "Long Live the Librarian! A Persistent Search Sub-Agent for Energy-Efficient Multi-Agent Software Engineering Systems",
+			"publisher": "POSTECH, arXiv 2605.27787",
+			"type": "academic-preprint",
+			"url": "https://arxiv.org/pdf/2605.27787",
+			"published": "2026-08-31"
+		},
+		"quote": "Qwen3.6-35B-A3B Vanilla 0.11 2.69 16.8 2.81 10.31 ... HyperAgent 0.21 1.35 35.4 1.59 121.84",
+		"verified": true,
+		"caveats": "Two table rows joined with '...'; the last number in each is total energy in kJ (10.31 kJ is 2.9 Wh, 121.84 kJ is 33.8 Wh). On the same model, multi-agent systems used 1.5 to 2.5 times the energy of the single agent (calculated here), even where they used fewer tokens in total. Not peer reviewed."
+	},
+	{
+		"id": "text-inference-sustainable-agents-1",
+		"topic": "text-inference",
+		"metric": "Energy of multi-agent systems compared with a single query",
+		"subject": "Five software-engineering tasks with small open models (4B to 7B) on three hardware platforms, four agents against one direct query",
+		"value": 6.36,
+		"low": null,
+		"high": null,
+		"unit": "x energy (average)",
+		"yearOfData": 2026,
+		"boundary": "CPU, GPU and memory energy measured with CodeCarbon for the whole run. No data-centre overhead or training.",
+		"source": {
+			"title": "Engineering Sustainable Agents: A Systematic Comparison of Agentic LLMs for Developer Workflows",
+			"publisher": "Astekin et al., arXiv 2610.03010",
+			"type": "academic-preprint",
+			"url": "https://arxiv.org/pdf/2610.03010",
+			"published": "2026-10-02"
+		},
+		"quote": "multi-agent designs consume on average 6.36× as much energy and run 6.07× as long as the non-agentic baseline",
+		"verified": true,
+		"caveats": "The paper found accuracy gains from extra agents limited to some tasks: only one of 66 best trade-offs was multi-agent. Small models, so the ratio may differ for commercial ones. Not peer reviewed."
+	},
+	{
+		"id": "text-inference-quantized-agents-1",
+		"topic": "text-inference",
+		"metric": "Extra energy per finished task from 4-bit instead of 8-bit models, on the tasks where 4-bit used more",
+		"subject": "Coding and data-analysis agents on NVIDIA A100 nodes, 29 tasks with automatic checks",
+		"value": 66,
+		"low": null,
+		"high": null,
+		"unit": "% more energy per completed task (median)",
+		"yearOfData": 2026,
+		"boundary": "CPU and GPU energy per completed task, failed attempts counted. Covers only the tasks where the lower precision used more energy beyond run-to-run variation.",
+		"source": {
+			"title": "Measuring the Energy Cost of Completing Tasks with Quantized Language-Model Agents",
+			"publisher": "Abkin et al. (Texas A&M University), arXiv 2610.32417",
+			"type": "academic-preprint",
+			"url": "https://arxiv.org/pdf/2610.32417",
+			"published": "2026-10-30"
+		},
+		"quote": "On such tasks, 4-bit uses a median of 66% more energy per completed task than 8-bit, and in the worst supported case, 4-bit needs 3.5 times as much energy as 8-bit to complete the same task",
+		"verified": true,
+		"caveats": "The same paper finds 4-bit generally saves energy per token, so this is about some tasks, not a general rule: extra tokens and failed attempts can outweigh the saving. Not peer reviewed."
+	},
+	{
+		"id": "text-inference-esem-code-completion-1",
+		"topic": "text-inference",
+		"metric": "GPU energy per output token as the prompt grows",
+		"subject": "Qwen2.5-Coder 1.5B, Python code completion (RepoBench), 2,000 to 32,000 tokens of context",
+		"value": null,
+		"low": 1.11,
+		"high": 2,
+		"unit": "J per output token",
+		"yearOfData": 2026,
+		"boundary": "Inference energy on a local machine divided by tokens generated, so the cost of reading the prompt is included. No data-centre overhead or training.",
+		"source": {
+			"title": "Green AI: Cost of LLM-Based Code Completion",
+			"publisher": "Alizadeh, Saurabh and Castor, ESEM 2026 (LIPIcs 394)",
+			"type": "academic-peer-reviewed",
+			"url": "https://drops.dagstuhl.de/storage/00lipics/lipics-vol394-esem2026/LIPIcs.ESEM.2026.42/LIPIcs.ESEM.2026.42.pdf",
+			"published": "2026"
+		},
+		"quote": "Qwen2.5-coder:1.5b increases from 1.11 J/token at a context size of 2000 to 2.00 J/token at 32000",
+		"verified": true,
+		"caveats": "A very small model. Low is the short context and high the long one. The authors note the test sets at different context sizes are not identical."
+	},
+	{
 		"id": "image-generation-acm-facct-2024-1",
 		"topic": "image-generation",
 		"metric": "Energy per 1,000 inferences (mean, task average)",
@@ -1595,15 +1727,15 @@
 		"yearOfData": 2025,
 		"boundary": "CodeCarbon CPU + GPU + RAM energy during each image generation on a single workstation, models at default settings. No data-centre overhead, network, or training.",
 		"source": {
-			"title": "The Hidden Cost of an Image: Quantifying the Energy Consumption of AI Image Generation",
-			"publisher": "Bertazzini et al. (University of Florence), arXiv 2506.17016",
-			"type": "academic-preprint",
-			"url": "https://arxiv.org/html/2506.17016",
-			"published": "2025-06-20"
+			"title": "The hidden cost of an image: Quantifying the energy consumption of Artificial Intelligence image generation",
+			"publisher": "Bertazzini et al. (University of Florence), Engineering Applications of Artificial Intelligence 185",
+			"type": "academic-peer-reviewed",
+			"url": "https://robertoverdecchia.github.io/papers/EAAI_2026.pdf",
+			"published": "2026-10-06"
 		},
 		"quote": "the considered models display a notable difference in terms of median energy consumption, with Lumina being the models consuming the highest energy value ( 4.08 × 10 − 3 kWh) and LCM_SSD_1B the lowest one ( 8.6 × 10 − 5 kWh).",
 		"verified": true,
-		"caveats": "Converted from kWh to Wh (8.6e-5 kWh = 0.086 Wh; 4.08e-3 kWh = 4.08 Wh); the exponents are rendered maths in the quote. That these are per-image medians is from the paper's method (energy 'during the generation process of a image'). The paper also finds doubling resolution raises energy 1.3x to 4.7x and int8 quantisation raises energy for most models. Not peer-reviewed in the version read."
+		"caveats": "Converted from kWh to Wh (8.6e-5 kWh = 0.086 Wh; 4.08e-3 kWh = 4.08 Wh); the exponents are rendered maths in the quote. That these are per-image medians is from the paper's method (energy 'during the generation process of a image'). The paper also finds doubling resolution raises energy 1.3x to 4.8x and int8 quantisation raises energy for most models. First published as a preprint in June 2025 (arXiv 2506.17016), with the same figures."
 	},
 	{
 		"id": "image-generation-paludan-aau-1",
@@ -1780,6 +1912,28 @@
 		"quote": "Estimated footprints per standard-resolution AI image: 2.9 Wh electricity, 1.22 g CO₂e, 28.6 mL of water, and 0.45 cm² of land, based on literature benchmarks and global average electricity footprint factors.",
 		"verified": true,
 		"caveats": "The implied factor (about 420 g CO2e/kWh) is calculated here. Real carbon per image depends on where and when the image is made. The 2.9 Wh base is the 2023 Luccioni et al. mean over older open models."
+	},
+	{
+		"id": "image-generation-bertazzini-unifi-2",
+		"topic": "image-generation",
+		"metric": "Extra energy for four times the pixels",
+		"subject": "Open diffusion models, 1024x1024 images against 512x512",
+		"value": null,
+		"low": 1.3,
+		"high": 4.8,
+		"unit": "x energy",
+		"yearOfData": 2025,
+		"boundary": "CPU, GPU and memory energy during generation on one workstation, compared across resolutions. No data-centre overhead or training.",
+		"source": {
+			"title": "The hidden cost of an image: Quantifying the energy consumption of Artificial Intelligence image generation",
+			"publisher": "Bertazzini et al. (University of Florence), Engineering Applications of Artificial Intelligence 185",
+			"type": "academic-peer-reviewed",
+			"url": "https://robertoverdecchia.github.io/papers/EAAI_2026.pdf",
+			"published": "2026-10-06"
+		},
+		"quote": "increasing resolution fourfold (from 512× 512 to 1024× 1024) yields energy increases ranging from 1.3x to 4.8x across models",
+		"verified": true,
+		"caveats": "From the same study as image-generation-bertazzini-unifi-1. It also reports up to a 46x difference between models, that quantisation raised energy for most models, and that prompt length made no significant difference. Read in the author's copy of the published article."
 	},
 	{
 		"id": "video-generation-mit-technology-review-1",
@@ -3058,6 +3212,50 @@
 		"caveats": "Company reporting on its own model; no method given. Quote keeps the card's Markdown. The earlier DINOv2 card gives 7t CO2eq for about 22,000 A100 hours (ViT-g) plus distillation. Published date is the last commit to the model card file. Vision models of this size cost far less to train than frontier language models."
 	},
 	{
+		"id": "training-epoch-ai-grok4-1",
+		"topic": "training",
+		"metric": "Training electricity (frontier model, estimated)",
+		"subject": "Grok 4 (xAI), 2025",
+		"value": 310,
+		"low": null,
+		"high": null,
+		"unit": "GWh",
+		"yearOfData": 2025,
+		"boundary": "Estimate of data-centre electricity for training, from 246 million H100-hours, average power draw and overhead.",
+		"source": {
+			"title": "What did it take to train Grok 4?",
+			"publisher": "Epoch AI",
+			"type": "independent-analyst",
+			"url": "https://epoch.ai/data-insights/grok-4-training-resources",
+			"published": "2025-09-12"
+		},
+		"quote": "We estimate that training Grok 4 required 310 GWh of electricity, cost $490 million, used about 750 million liters of water, and emitted the equivalent of 150,000 tons of CO2.",
+		"verified": true,
+		"caveats": "xAI has published none of the inputs. Epoch's 150,000 t of CO2 (140,000 t in the table on the same page) is about twice Stanford's 72,816 t for the same model (training-stanford-hai-2)."
+	},
+	{
+		"id": "training-epoch-ai-grok4-2",
+		"topic": "training",
+		"metric": "Training water use (frontier model, estimated)",
+		"subject": "Grok 4 (xAI), 2025",
+		"value": 750,
+		"low": null,
+		"high": null,
+		"unit": "million litres",
+		"yearOfData": 2025,
+		"boundary": "Estimated water used for training, including cooling. Derived from the electricity estimate.",
+		"source": {
+			"title": "What did it take to train Grok 4?",
+			"publisher": "Epoch AI",
+			"type": "independent-analyst",
+			"url": "https://epoch.ai/data-insights/grok-4-training-resources",
+			"published": "2025-09-12"
+		},
+		"quote": "used about 750 million liters of water",
+		"verified": true,
+		"caveats": "The page is inconsistent: its introduction says over 1.2 billion litres, while its table and summary say 750 million. xAI has published no figure."
+	},
+	{
 		"id": "hardware-nvidia-1",
 		"topic": "hardware",
 		"metric": "Embodied carbon per 8-GPU baseboard (cradle-to-gate)",
@@ -3165,7 +3363,7 @@
 		},
 		"quote": "this e-waste stream could increase, potentially reaching a total accumulation of 1.2–5.0 million tons during 2020–2030, under different future GAI development settings.",
 		"verified": true,
-		"caveats": "Read from the abstract only (article is paywalled). Press coverage gives about 2.5 Mt per year by 2030 and a 2023 baseline of about 2.6 kt; those were seen only in search snippets. Some coverage says 2023–2030 rather than 2020–2030."
+		"caveats": "Read from the abstract only (article is paywalled). Press coverage gives about 2.5 Mt per year by 2030 and a 2023 baseline of about 2.6 kt; those were seen only in search snippets. Some coverage says 2023–2030 rather than 2020–2030. A 2026 estimate for AI servers alone is much lower (hardware-de-vries-gao-1)."
 	},
 	{
 		"id": "hardware-mlsys-2022-1",
@@ -3606,6 +3804,94 @@
 		"quote": "For the purposes of this work we estimate the DDR4/LPDDR5, GDDR6, and HBM2, HBM3e embodied carbon footprint as 0.29, 0.36, 0.28, 0.24 kg CO2e per GB respectively.",
 		"verified": true,
 		"caveats": "arXiv HTML renders CO2 as maths, so the text reads 'kg CO 2 e'; written as 'kg CO2e' here. Estimate, not a measured LCA: the underlying TechInsights data were not read. The estimate assumes per-GB carbon falls with bit density and does not add a premium for HBM die stacking and through-silicon vias, which other analyses say raise HBM's manufacturing energy per GB. Memory makers (SK hynix, Samsung, Micron) publish no per-GB HBM carbon figure that was found in this round. Co-authors include Microsoft and NVIDIA researchers. Read v1; a v2 (March 2025) exists."
+	},
+	{
+		"id": "hardware-de-vries-gao-1",
+		"topic": "hardware",
+		"metric": "E-waste from AI servers (projection)",
+		"subject": "World, AI servers only, 2030",
+		"value": null,
+		"low": 131,
+		"high": 224.8,
+		"unit": "thousand tonnes per year",
+		"yearOfData": 2030,
+		"boundary": "AI servers reaching end of life in 2030, modelled from chip production capacity and server lifetimes. Leaves out networking, cooling, power equipment and buildings.",
+		"source": {
+			"title": "New estimate of AI e-waste",
+			"publisher": "Vrije Universiteit Amsterdam (reporting de Vries-Gao, Resources, Conservation and Recycling)",
+			"type": "academic-report",
+			"url": "https://vu.nl/en/news/2026/new-estimate-of-ai-e-waste",
+			"published": "2026-02-27"
+		},
+		"quote": "AI servers could generate 131–224.8 kilotonnes of e-waste per year by 2030, a lower figure than previously assumed",
+		"verified": true,
+		"caveats": "Read in the university's summary; the journal article was not read. The author sets it against an earlier study's up to 5 million tonnes (hardware-nature-computational-sci-1, a total over 2020 to 2030). It is also 40 to 60 times below the Basel Action Network's count, which covers much more equipment (hardware-basel-action-network-1)."
+	},
+	{
+		"id": "hardware-basel-action-network-1",
+		"topic": "hardware",
+		"metric": "Electronic equipment retired because of AI (projection)",
+		"subject": "World, whole AI data centres plus other electronics replaced early because of AI, 2030",
+		"value": null,
+		"low": 8.6,
+		"high": 13.1,
+		"unit": "million tonnes per year",
+		"yearOfData": 2030,
+		"boundary": "All electrical and electronic equipment in AI data centres (servers, networking, power, storage, cooling) plus what the report calls contagion: devices elsewhere retired early because of AI.",
+		"source": {
+			"title": "The Coming AI Waste Wave, Part 1",
+			"publisher": "Basel Action Network",
+			"type": "ngo",
+			"url": "https://wiki.ban.org/images/1/16/AI_Waste_Wave_Part_1.pdf",
+			"published": "2026-09"
+		},
+		"quote": "By 2030, this study's estimate of AI-driven electronic equipment being retired (8.6–13.1 Mt/yr) is roughly 40–60 times higher than the most widely cited academic projection",
+		"verified": true,
+		"caveats": "Campaign group, not peer reviewed. The model starts from announced industry plans, which may not all be built, and retired equipment is not always waste. Compare hardware-de-vries-gao-1 (131 to 224.8 thousand tonnes, servers only)."
+	},
+	{
+		"id": "hardware-basel-action-network-2",
+		"topic": "hardware",
+		"metric": "Share of data-centre equipment weight that is servers and chips",
+		"subject": "AI data centres, share of electrical and mechanical equipment by weight",
+		"value": 13,
+		"low": null,
+		"high": null,
+		"unit": "% of equipment weight",
+		"yearOfData": 2026,
+		"boundary": "Accelerators, servers and racks against all electro-mechanical equipment, about 70,000 tonnes per GW in total. Buildings not counted.",
+		"source": {
+			"title": "The Coming AI Waste Wave, Part 1",
+			"publisher": "Basel Action Network",
+			"type": "ngo",
+			"url": "https://wiki.ban.org/images/1/16/AI_Waste_Wave_Part_1.pdf",
+			"published": "2026-09"
+		},
+		"quote": "servers and accelerators, which represent just 13% of a data center's electro-mechanical infrastructure",
+		"verified": true,
+		"caveats": "The report's own model of a 100 MW site. Weight says nothing about toxicity or carbon: chips are a larger share of those."
+	},
+	{
+		"id": "hardware-lopez-rauhut-replacement-1",
+		"topic": "hardware",
+		"metric": "Extra emissions from replacing a whole server instead of keeping the old graphics card",
+		"subject": "Local AI training server in Germany, 2021 to 2026, constant light use",
+		"value": 130,
+		"low": null,
+		"high": null,
+		"unit": "% more emissions",
+		"yearOfData": 2026,
+		"boundary": "Emissions from electricity plus making the hardware, over six years. 1,956 kg CO2e with the old graphics card, 4,506 kg with a new server and card.",
+		"source": {
+			"title": "Environmental Impact of Hardware Usage and Replacement Practices in Local AI Training",
+			"publisher": "López-Rauhut et al., arXiv 2611.36719",
+			"type": "academic-preprint",
+			"url": "https://arxiv.org/html/2611.36719",
+			"published": "2026-11-26"
+		},
+		"quote": "Constant Low 1,956 (ref) 2,409 + 23 % 3,213 + 64 % 1,958 + 0 % 2,146 + 10 % 4,506 + 130 %",
+		"verified": true,
+		"caveats": "Table row. With heavy use, one new graphics card cut emissions by 13%, while a whole new server still raised them by 51%. A single local server on the German grid; results depend on use and location. Not peer reviewed."
 	},
 	{
 		"id": "water-arxiv-1",
@@ -4067,7 +4353,7 @@
 		},
 		"quote": "energy consumption by a data center translates to national average of 4.52 L/kWh of indirect water consumption",
 		"verified": true,
-		"caveats": "Based on EIA plant-level data (Siddik et al. 2024 method), including hydro reservoir evaporation. Higher than Li et al.'s 3.14 and Mytton/Lee's 2.18 L/kWh."
+		"caveats": "Based on EIA plant-level data (Siddik et al. 2024 method), including hydro reservoir evaporation. Higher than Li et al.'s 3.14 and Mytton/Lee's 2.18 L/kWh. Berkeley Lab's June 2026 update revised electricity use only and gives no new water figures."
 	},
 	{
 		"id": "water-david-mytton-1",
@@ -4307,7 +4593,7 @@
 			"url": "https://cdn-dynmedia-1.microsoft.com/is/content/microsoftcorp/microsoft/msc/documents/presentations/CSR/2026-Microsoft-Environmental-Sustainability-Report-PDF.pdf",
 			"published": "2026"
 		},
-		"quote": "Based on our FY25 global average WUE of 0.27 L/kWh, our owned datacenters have achieved a 25% reduction in WUE since our 2022 baseline",
+		"quote": "Based on our FY25 global average WUE of 0.27 L per kWh, our owned datacenters have achieved a 25% reduction in WUE since our 2022 baseline",
 		"verified": true,
 		"caveats": "Owned datacenters only (excludes leased). A withdrawal basis is not comparable with Google's consumption basis."
 	},
@@ -4331,7 +4617,7 @@
 		},
 		"quote": "Total water consumption 2,202 2,569 2,638 3,078 3,123",
 		"verified": true,
-		"caveats": "Columns are 2020-2024. The 2021 data-centre/office split in the table appears transposed (data centres 162, offices 2,406), so treat the per-facility 2021 values with caution. Meta annual data-centre WUE was 0.19 L/kWh in 2024 (withdrawal-based)."
+		"caveats": "Columns are 2020-2024. The 2021 data-centre/office split in the table appears transposed (data centres 162, offices 2,406), so treat the per-facility 2021 values with caution. Meta annual data-centre WUE was 0.19 L/kWh in 2024 (withdrawal-based). 2025 figure: water-meta-4."
 	},
 	{
 		"id": "water-meta-2",
@@ -4612,7 +4898,7 @@
 			"title": "Report from the Commission to the European Parliament and the Council on the energy efficiency of data centres in the EU, COM(2026) 500 final",
 			"publisher": "European Commission",
 			"type": "intergovernmental",
-			"url": "https://build-up.ec.europa.eu/system/files/2026-10/39-2026-48_Report%20on%20the%20energy%20efficiency%20of%20data%20centres%20in%20the%20EU.pdf",
+			"url": "https://data.consilium.europa.eu/doc/document/ST-13443-2026-INIT/en/pdf",
 			"published": "2026-09-21"
 		},
 		"quote": "In 2024, the average reported WUE of data centres in the EU was 0.58 (Figure 3)",
@@ -4972,6 +5258,270 @@
 		"caveats": "Translation: 'Data-centre drinking-water use fluctuates around 0.9 million cubic metres a year over 2018 to 2022.' CBS calls the figures a first exploration that it is still improving; a secondary source reports that CBS considers them likely too low because only part of the data centres could be linked to a water connection (not read in the CBS source). Drinkwaterplatform puts this at about 0.088% of national drinking-water use. Site-level reports are contested: Microsoft's Middenmeer (Hollands Kroon) site was reported at 84 million litres in 2021, which Microsoft attributed mainly to construction. Publication year inferred from the CBS download path (2026, week 44)."
 	},
 	{
+		"id": "water-iea-weo-2026-1",
+		"topic": "water",
+		"metric": "Data-centre water use, supply chain included",
+		"subject": "World, all data centres, 2025",
+		"value": 885,
+		"low": null,
+		"high": null,
+		"unit": "billion litres",
+		"yearOfData": 2025,
+		"boundary": "Water associated with data centres: nearly 40% generating electricity, about a quarter direct cooling, the rest making chips and supplying primary energy.",
+		"source": {
+			"title": "World Energy Outlook 2026",
+			"publisher": "International Energy Agency",
+			"type": "intergovernmental",
+			"url": "https://www.iea.org/files/89d1ee44-1629-4c32-bf8f-1fa02fed074c/WorldEnergyOutlook2026.pdf",
+			"published": "2026-11-19"
+		},
+		"quote": "In all, water use associated with data centres totalled 885 billion litres in 2025",
+		"verified": true,
+		"caveats": "All workloads, not AI alone. Divided by the IEA's 485 TWh this is about 1.8 litres per kWh (calculated here), well below estimates that count evaporation from hydropower reservoirs, such as Berkeley Lab's 4.52 L/kWh for electricity alone. The passage does not say how hydropower is treated."
+	},
+	{
+		"id": "water-iea-weo-2026-2",
+		"topic": "water",
+		"metric": "Data-centre water use on site",
+		"subject": "World, all data centres, 2025",
+		"value": 240,
+		"low": null,
+		"high": null,
+		"unit": "billion litres",
+		"yearOfData": 2025,
+		"boundary": "Water used directly within data centres, mostly cooling. Excludes electricity generation and chip making.",
+		"source": {
+			"title": "World Energy Outlook 2026",
+			"publisher": "International Energy Agency",
+			"type": "intergovernmental",
+			"url": "https://www.iea.org/files/89d1ee44-1629-4c32-bf8f-1fa02fed074c/WorldEnergyOutlook2026.pdf",
+			"published": "2026-11-19"
+		},
+		"quote": "Of this, 240 billion litres was directly used within data centres",
+		"verified": true,
+		"caveats": "All workloads, not AI alone. About 0.5 litres per kWh against the IEA's 485 TWh (calculated here)."
+	},
+	{
+		"id": "water-iea-weo-2026-3",
+		"topic": "water",
+		"metric": "Data-centre capacity in areas with high water stress",
+		"subject": "World, existing and planned data centres, 2026",
+		"value": 30,
+		"low": null,
+		"high": null,
+		"unit": "% of capacity",
+		"yearOfData": 2026,
+		"boundary": "Share of existing and planned capacity by location. Says nothing about how much water those sites use.",
+		"source": {
+			"title": "World Energy Outlook 2026",
+			"publisher": "International Energy Agency",
+			"type": "intergovernmental",
+			"url": "https://www.iea.org/files/89d1ee44-1629-4c32-bf8f-1fa02fed074c/WorldEnergyOutlook2026.pdf",
+			"published": "2026-11-19"
+		},
+		"quote": "Around 30% of existing and planned global data centre capacity is located in areas with high water stress.",
+		"verified": true,
+		"caveats": "Approximate in the source. Includes planned sites that may not be built."
+	},
+	{
+		"id": "water-guidi-hyperscale-1",
+		"topic": "water",
+		"metric": "Hyperscale data-centre water consumption",
+		"subject": "United States, 472 hyperscale data centres, on site and at power plants",
+		"value": 300,
+		"low": 205,
+		"high": 451,
+		"unit": "billion litres per year",
+		"yearOfData": null,
+		"boundary": "Water consumed for cooling (about 74 billion litres) and generating electricity (about 226 billion). Range across efficiency and high-load scenarios. Excludes chip making.",
+		"source": {
+			"title": "The Hidden Water Geography of U.S. Hyperscale Data Centers in the AI Era",
+			"publisher": "Guidi and Dominici (Harvard), arXiv 2607.02531",
+			"type": "academic-preprint",
+			"url": "https://arxiv.org/pdf/2607.02531",
+			"published": "2026-06-05"
+		},
+		"quote": "operational water consumption totals approximately 300 GL yr−1 (range 205–451 across scenarios), with electricity-related water contributing three-quarters of the total",
+		"verified": true,
+		"caveats": "Modelled, not metered. Counts reservoir evaporation at 8 L per kWh of hydropower, which the authors call contested; without it the total is about 202 billion litres. Not peer reviewed."
+	},
+	{
+		"id": "water-best-practices-review-1",
+		"topic": "water",
+		"metric": "Spread between possible estimates of data-centre water use",
+		"subject": "United States, 2030, using the range of assumptions found in published studies",
+		"value": 24,
+		"low": null,
+		"high": null,
+		"unit": "x difference between lowest and highest",
+		"yearOfData": 2030,
+		"boundary": "Illustrative case: the same question answered with each of the assumptions observed in US studies.",
+		"source": {
+			"title": "Estimating data center water use: Best practices and critical questions",
+			"publisher": "arXiv 2610.04735",
+			"type": "academic-preprint",
+			"url": "https://arxiv.org/pdf/2610.04735",
+			"published": "2026-10"
+		},
+		"quote": "a roughly 24-fold difference exists between the 2030 water consumption estimates that are theoretically possible in this illustrative case",
+		"verified": true,
+		"caveats": "A measure of how uncertain water estimates are, not an estimate itself. From a review of 31 studies. Not peer reviewed in the version read."
+	},
+	{
+		"id": "water-sao-paulo-1",
+		"topic": "water",
+		"metric": "Data-centre cluster water footprint",
+		"subject": "São Paulo metropolitan region, Brazil, about 550 MW of computing load",
+		"value": 16.1,
+		"low": 12.5,
+		"high": 19.8,
+		"unit": "million cubic metres per year",
+		"yearOfData": null,
+		"boundary": "Cooling water plus water evaporated for hydropower (over 46% of the total). Range from varying cooling and energy efficiency by 20%.",
+		"source": {
+			"title": "The cloud's thirst: Quantifying AI's water footprint and its impact on the water-energy nexus in São Paulo, Brazil",
+			"publisher": "Liang, Cambridge Prisms: Water 4",
+			"type": "academic-peer-reviewed",
+			"url": "https://www.cambridge.org/core/journals/cambridge-prisms-water/article/clouds-thirst-quantifying-ais-water-footprint-and-its-impact-on-the-waterenergy-nexus-in-sao-paulo-brazil/CFE8DDBF215293F71CBC7976B8B36F9B",
+			"published": "2026-04-06"
+		},
+		"quote": "with an operational IT load of ~550 MW, has an estimated annual water footprint of 16.1 million cubic metres",
+		"verified": true,
+		"caveats": "Assumes the full 550 MW runs all year and 1.8 L/kWh on site, so it leans high. Single-author modelling study; no metered data."
+	},
+	{
+		"id": "water-dri-nevada-1",
+		"topic": "water",
+		"metric": "Projected on-site water use of new data centres",
+		"subject": "Nevada, United States, new data centres, 2036",
+		"value": 12770,
+		"low": 4257,
+		"high": 63850,
+		"unit": "acre-feet per year",
+		"yearOfData": 2036,
+		"boundary": "Direct use at new facilities only; existing data centres are left out for lack of data. Range across cooling designs.",
+		"source": {
+			"title": "Data Center Water and Electricity Consumption in Nevada",
+			"publisher": "Desert Research Institute",
+			"type": "academic-report",
+			"url": "https://www.dri.edu/?p=1391091",
+			"published": "2026-11-18"
+		},
+		"quote": "Direct water use for new data centers in the state by 2036 is estimated at approximately 12,770 acre feet, or 4 billion gallons, per year.",
+		"verified": true,
+		"caveats": "About 15.8 billion litres (calculated here). Rests on the utility's 2026 forecast of 16,530 MW of new demand, much of which may not be built. The institute adds roughly 7 billion gallons a year for generating the electricity."
+	},
+	{
+		"id": "water-new-mexico-harc-1",
+		"topic": "water",
+		"metric": "State data-centre water use",
+		"subject": "New Mexico, United States, 2026",
+		"value": 500,
+		"low": null,
+		"high": null,
+		"unit": "million US gallons per year (just over)",
+		"yearOfData": 2026,
+		"boundary": "Water used by operating data centres in the state, as told to lawmakers by the Houston Advanced Research Center.",
+		"source": {
+			"title": "New Mexico data center water use could soar in coming years, researcher tells state lawmakers",
+			"publisher": "Source New Mexico, via Organ Mountain News (reporting Houston Advanced Research Center)",
+			"type": "journalism",
+			"url": "https://www.organmountainnews.com/new-mexico-data-center-water-use-could-soar-2026/",
+			"published": "2026-09-02"
+		},
+		"quote": "data centers in the state use just more than 500 million gallons of water annually, accounting for one-half of 1% of the state’s total water use",
+		"verified": true,
+		"caveats": "News report; the underlying study was not read. The same article gives 23.6 billion gallons a year if every planned data centre is built."
+	},
+	{
+		"id": "water-sarker-2035-1",
+		"topic": "water",
+		"metric": "Projected data-centre water consumption",
+		"subject": "World, all data centres, range across twelve scenarios, 2035",
+		"value": null,
+		"low": 1.75,
+		"high": 15,
+		"unit": "trillion litres per year",
+		"yearOfData": 2035,
+		"boundary": "On-site cooling plus electricity generation. Range across four infrastructure scenarios and three AI adoption paths.",
+		"source": {
+			"title": "Global Electricity, Water and Carbon Footprints of Data Center Expansion: Scenario-Based Projections and Uncertainty Analysis for 2026–2035",
+			"publisher": "Sarker et al. (University of Texas at El Paso), arXiv 2612.24583",
+			"type": "academic-preprint",
+			"url": "https://arxiv.org/pdf/2612.24583",
+			"published": "2026-12-15"
+		},
+		"quote": "1.75 to 15.0 trillion litres of annual water consumption",
+		"verified": true,
+		"caveats": "A nearly ninefold range, driven by assumptions about cooling and electricity. All workloads. Not peer reviewed."
+	},
+	{
+		"id": "water-meta-4",
+		"topic": "water",
+		"metric": "Corporate water consumption",
+		"subject": "Meta, all operations, 2025",
+		"value": 790,
+		"low": null,
+		"high": null,
+		"unit": "million US gallons",
+		"yearOfData": 2025,
+		"boundary": "On-site water evaporated or otherwise not returned. Data centres 753 million gallons. Excludes water for generating electricity.",
+		"source": {
+			"title": "Meta 2026 Sustainability Report - data tables",
+			"publisher": "Meta",
+			"type": "vendor",
+			"url": "https://sustainability.atmeta.com/wp-content/uploads/2026/08/Meta-2026-Sustainability-Report.pdf",
+			"published": "2026-11-19"
+		},
+		"quote": "Total water consumption 679 697 813 825 790",
+		"verified": true,
+		"caveats": "Table row, 2021 to 2025. About 2,990 megalitres, down from 3,123 in 2024 (water-meta-1). Total withdrawal rose to 1,517 million gallons. Company self-report."
+	},
+	{
+		"id": "water-meta-5",
+		"topic": "water",
+		"metric": "On-site water per unit of electricity (WUE)",
+		"subject": "Meta data centres, 2025",
+		"value": 0.14,
+		"low": null,
+		"high": null,
+		"unit": "L/kWh",
+		"yearOfData": 2025,
+		"boundary": "Data-centre water consumption divided by computing electricity. On site only.",
+		"source": {
+			"title": "Meta 2026 Sustainability Report - data tables",
+			"publisher": "Meta",
+			"type": "vendor",
+			"url": "https://sustainability.atmeta.com/wp-content/uploads/2026/08/Meta-2026-Sustainability-Report.pdf",
+			"published": "2026-11-19"
+		},
+		"quote": "In 2025, we drove our data center water usage effectiveness (WUE) down to 0.14, a 26% improvement year over year",
+		"verified": true,
+		"caveats": "Company self-report. Water for generating the electricity is many times larger (water-meta-3)."
+	},
+	{
+		"id": "water-tencent-1",
+		"topic": "water",
+		"metric": "Corporate water consumption",
+		"subject": "Tencent, 2025",
+		"value": 12151404.1,
+		"low": null,
+		"high": null,
+		"unit": "tonnes",
+		"yearOfData": 2025,
+		"boundary": "Company-wide consumption as reported, offices and data centres. Excludes water for generating electricity.",
+		"source": {
+			"title": "Environmental, Social and Governance Report 2025",
+			"publisher": "Tencent",
+			"type": "vendor",
+			"url": "https://static.www.tencent.com/uploads/2026/04/09/34cdfa7393ee49cd5677b28f38c68d74.pdf",
+			"published": "2026-04-09"
+		},
+		"quote": "Water consumption (tonnes)9 12,151,404.1 10,370,588.3 8,191,328.4",
+		"verified": true,
+		"caveats": "Table row, columns 2025, 2024, 2023; the 9 after '(tonnes)' is a footnote mark. Up 48% in two years (calculated here). One tonne is one cubic metre. Company self-report."
+	},
+	{
 		"id": "electricity-demand-international-energy-age-1",
 		"topic": "electricity-demand",
 		"metric": "Data-centre electricity use",
@@ -5167,7 +5717,7 @@
 		},
 		"quote": "total data center electricity usage climbed from 58 TWh in 2014 to 176 TWh in 2023",
 		"verified": true,
-		"caveats": "Share quote: 'data centers consumed about 4.4% of total U.S. electricity in 2023'. Full report PDF: https://eta-publications.lbl.gov/sites/default/files/2024-12/lbnl-2024-united-states-data-center-energy-usage-report_1.pdf (not fetched directly)."
+		"caveats": "Share quote: 'data centers consumed about 4.4% of total U.S. electricity in 2023'. Full report PDF: https://eta-publications.lbl.gov/sites/default/files/2024-12/lbnl-2024-united-states-data-center-energy-usage-report_1.pdf (not fetched directly). Berkeley Lab's June 2026 update puts 2024 at 192 TWh and says earlier years come out slightly lower than first reported."
 	},
 	{
 		"id": "electricity-demand-us-department-of-energy-2",
@@ -5189,7 +5739,7 @@
 		},
 		"quote": "estimates an increase between 325 to 580 TWh by 2028",
 		"verified": true,
-		"caveats": "Share quote: 'are expected to consume approximately 6.7 to 12% of total U.S. electricity by 2028'. Wide range reflects uncertainty in AI server shipments and efficiency."
+		"caveats": "Share quote: 'are expected to consume approximately 6.7 to 12% of total U.S. electricity by 2028'. Wide range reflects uncertainty in AI server shipments and efficiency. Updated in June 2026: 464 TWh in 2028 and 649 TWh in 2030 (electricity-demand-lbnl-2025-update-2)."
 	},
 	{
 		"id": "electricity-demand-tech-monitor-1",
@@ -5739,7 +6289,7 @@
 		},
 		"quote": "Our updated projections see electricity consumption from data centres roughly doubling from 485 TWh in 2025 to 950 TWh in 2030, accounting for around 3% of global electricity demand by that date.",
 		"verified": true,
-		"caveats": "Estimate, not metered. The report says consumption grew by more than 15% between 2024 and 2025, adding about 70 TWh, and was slightly more than 1.5% of global electricity demand. The 2030 Base Case (950 TWh) is barely changed from the 945 TWh in the April 2025 Energy and AI report (electricity-demand-international-energy-age-3); the IEA says booming investment would point to an upward revision but bottlenecks limit near-term growth. Quote whitespace normalised from PDF text extraction."
+		"caveats": "Estimate, not metered. The report says consumption grew by more than 15% between 2024 and 2025, adding about 70 TWh, and was slightly more than 1.5% of global electricity demand. The 2030 Base Case (950 TWh) is barely changed from the 945 TWh in the April 2025 Energy and AI report (electricity-demand-international-energy-age-3); the IEA says booming investment would point to an upward revision but bottlenecks limit near-term growth. Quote whitespace normalised from PDF text extraction. The November 2026 World Energy Outlook gives 1,000 TWh in 2030 (electricity-demand-iea-weo-2026-1)."
 	},
 	{
 		"id": "electricity-demand-iea-key-questions-2",
@@ -6246,6 +6796,402 @@
 		"quote": "Compared to the 2025 Load Report, the 2026 PJM RTO summer peak forecast shows the following changes for three years of interest: 3rd IA 2026 -2,564 MW -1.6% RPM Auction 2028 -4,414 MW -2.6% RTEP Study 2031 -1,630 MW -0.8%",
 		"verified": true,
 		"caveats": "Table-like text; for each year: label, change in MW, change in percent. PJM is a regional transmission organisation regulated by FERC, not a government body; 'government-agency' is the nearest type. The report attributes zone adjustments to data-centre growth but the quoted text does not split the cut by cause. Utility Dive, citing a PJM press release (not read), says the cut came from stricter vetting of planned data centres and large loads, plus updated economic and EV forecasts. The same report raises long-term growth to 3.6% a year over ten years, so the near-term cut sits beside a higher long-term outlook. NERC's 2026 Summer Reliability Assessment also reports that multiple areas revised forecasts downward because large loads were connecting more slowly than expected."
+	},
+	{
+		"id": "electricity-demand-lbnl-2025-update-1",
+		"topic": "electricity-demand",
+		"metric": "Data-centre electricity use",
+		"subject": "United States, 2024",
+		"value": 192,
+		"low": null,
+		"high": null,
+		"unit": "TWh",
+		"yearOfData": 2024,
+		"boundary": "All US data centres, all workloads. Excludes cryptocurrency mining. Modelled from equipment shipments.",
+		"source": {
+			"title": "United States Data Center Energy Usage Report: 2025 Update (LBNL-2001758)",
+			"publisher": "Lawrence Berkeley National Laboratory",
+			"type": "government-agency",
+			"url": "https://escholarship.org/content/qt33m6w3x0/qt33m6w3x0.pdf",
+			"published": "2026-06-18"
+		},
+		"quote": "The updated estimate of data center electricity use in 2024 is 192 terawatt-hours (TWh), accounting for 4.7% of total U.S. electricity consumption.",
+		"verified": true,
+		"caveats": "The report says this is at the low end of its 2024 edition's range, mostly because fewer AI chips were shipped in 2023 and 2024 than first reported."
+	},
+	{
+		"id": "electricity-demand-lbnl-2025-update-2",
+		"topic": "electricity-demand",
+		"metric": "Projected data-centre electricity use",
+		"subject": "United States, 2030, reference case with full uncertainty range",
+		"value": 649,
+		"low": 521,
+		"high": 843,
+		"unit": "TWh",
+		"yearOfData": 2030,
+		"boundary": "All US data centres, all workloads. Excludes cryptocurrency mining. 11.8% of projected US electricity (9.5 to 15.3%).",
+		"source": {
+			"title": "United States Data Center Energy Usage Report: 2025 Update (LBNL-2001758)",
+			"publisher": "Lawrence Berkeley National Laboratory",
+			"type": "government-agency",
+			"url": "https://escholarship.org/content/qt33m6w3x0/qt33m6w3x0.pdf",
+			"published": "2026-06-18"
+		},
+		"quote": "The Reference Case estimate for 2030 data center electricity use is 649 TWh ... This yields a Compounded Uncertainty Range of 521–843 TWh, equal to 9.5–15.3% of total U.S. electricity use in 2030.",
+		"verified": true,
+		"caveats": "A projection resting on expected chip shipments. The report says it is well above the IEA's 2025 projection of about 430 TWh for the same year. Its 2028 reference case, 464 TWh, falls in the middle of the 2024 edition's 325 to 580."
+	},
+	{
+		"id": "electricity-demand-lbnl-2025-update-3",
+		"topic": "electricity-demand",
+		"metric": "AI servers' share of data-centre electricity (projection)",
+		"subject": "United States, 2030, reference case",
+		"value": 55,
+		"low": 53,
+		"high": 59,
+		"unit": "% of data-centre electricity",
+		"yearOfData": 2030,
+		"boundary": "Electricity drawn by AI servers alone, against total data-centre use including cooling, storage and networking. Range across scenarios.",
+		"source": {
+			"title": "United States Data Center Energy Usage Report: 2025 Update (LBNL-2001758)",
+			"publisher": "Lawrence Berkeley National Laboratory",
+			"type": "government-agency",
+			"url": "https://escholarship.org/content/qt33m6w3x0/qt33m6w3x0.pdf",
+			"published": "2026-06-18"
+		},
+		"quote": "AI servers account for 84% of total server energy use and 55% of total data center energy use ... AI servers represent 53% of total data center energy use, while in the High Inference Energy scenario they account for 59%",
+		"verified": true,
+		"caveats": "Leaves out the cooling and networking those servers need, so AI's full share is higher."
+	},
+	{
+		"id": "electricity-demand-iea-weo-2026-1",
+		"topic": "electricity-demand",
+		"metric": "Projected data-centre electricity use",
+		"subject": "World, all data centres, 2030, Stated Policies Scenario",
+		"value": 1000,
+		"low": null,
+		"high": null,
+		"unit": "TWh",
+		"yearOfData": 2030,
+		"boundary": "All data centres, all workloads.",
+		"source": {
+			"title": "World Energy Outlook 2026",
+			"publisher": "International Energy Agency",
+			"type": "intergovernmental",
+			"url": "https://www.iea.org/files/89d1ee44-1629-4c32-bf8f-1fa02fed074c/WorldEnergyOutlook2026.pdf",
+			"published": "2026-11-19"
+		},
+		"quote": "pushing up electricity consumption by data centres, which doubles to reach 1 000 terawatt-hours by 2030 in the STEPS",
+		"verified": true,
+		"caveats": "Rounded in the source. Slightly above the 950 TWh in the IEA's April 2026 report, which used a different scenario. A projection."
+	},
+	{
+		"id": "electricity-demand-iea-weo-2026-2",
+		"topic": "electricity-demand",
+		"metric": "Projected data-centre electricity use",
+		"subject": "United States, 2035, Current Policies Scenario",
+		"value": 830,
+		"low": null,
+		"high": null,
+		"unit": "TWh (over)",
+		"yearOfData": 2035,
+		"boundary": "All data centres, all workloads. About 200 TWh in 2025.",
+		"source": {
+			"title": "World Energy Outlook 2026",
+			"publisher": "International Energy Agency",
+			"type": "intergovernmental",
+			"url": "https://www.iea.org/files/89d1ee44-1629-4c32-bf8f-1fa02fed074c/WorldEnergyOutlook2026.pdf",
+			"published": "2026-11-19"
+		},
+		"quote": "with their demand in the CPS projected to more than quadruple from around 200 TWh in 2025 to over 830 TWh by 2035",
+		"verified": true,
+		"caveats": "The IEA adds that there is a high degree of uncertainty about the pace and scale of expansion."
+	},
+	{
+		"id": "electricity-demand-iea-weo-2026-3",
+		"topic": "electricity-demand",
+		"metric": "Capacity of purpose-built AI data centres",
+		"subject": "World, 93 AI data centres seen by satellite, September 2026",
+		"value": 17,
+		"low": null,
+		"high": null,
+		"unit": "GW",
+		"yearOfData": 2026,
+		"boundary": "Potential capacity worked out from the buildings in operation, not measured power draw. Covers 93 tracked sites only.",
+		"source": {
+			"title": "World Energy Outlook 2026",
+			"publisher": "International Energy Agency",
+			"type": "intergovernmental",
+			"url": "https://www.iea.org/files/89d1ee44-1629-4c32-bf8f-1fa02fed074c/WorldEnergyOutlook2026.pdf",
+			"published": "2026-11-19"
+		},
+		"quote": "the inferred potential capacity associated with such data centres growing 10-fold in just 24 months to reach 17 GW",
+		"verified": true,
+		"caveats": "Capacity is a ceiling: actual use is lower. The IEA puts all data centres worldwide at 120 GW, and these 93 at around 50 GW once finished."
+	},
+	{
+		"id": "electricity-demand-european-commission-1",
+		"topic": "electricity-demand",
+		"metric": "Data-centre electricity use",
+		"subject": "European Union, 2024",
+		"value": 68,
+		"low": null,
+		"high": null,
+		"unit": "TWh",
+		"yearOfData": 2024,
+		"boundary": "All data centres in the EU, all workloads.",
+		"source": {
+			"title": "Report from the Commission to the European Parliament and the Council on the energy efficiency of data centres in the EU, COM(2026) 500 final",
+			"publisher": "European Commission",
+			"type": "intergovernmental",
+			"url": "https://data.consilium.europa.eu/doc/document/ST-13443-2026-INIT/en/pdf",
+			"published": "2026-09-21"
+		},
+		"quote": "In 2024, data centres in the EU consumed 68 TWh of electricity",
+		"verified": true,
+		"caveats": "Cited in the report's introduction from another source, not counted from operators' own reports."
+	},
+	{
+		"id": "electricity-demand-european-commission-2",
+		"topic": "electricity-demand",
+		"metric": "Projected data-centre electricity use",
+		"subject": "European Union, 2030",
+		"value": 114,
+		"low": null,
+		"high": null,
+		"unit": "TWh",
+		"yearOfData": 2030,
+		"boundary": "All data centres in the EU, all workloads; 3.2% of EU electricity demand.",
+		"source": {
+			"title": "Report from the Commission to the European Parliament and the Council on the energy efficiency of data centres in the EU, COM(2026) 500 final",
+			"publisher": "European Commission",
+			"type": "intergovernmental",
+			"url": "https://data.consilium.europa.eu/doc/document/ST-13443-2026-INIT/en/pdf",
+			"published": "2026-09-21"
+		},
+		"quote": "This consumption is expected to rise to 114 TWh by 2030",
+		"verified": true,
+		"caveats": "The report says the figure could be revised upwards because of AI."
+	},
+	{
+		"id": "electricity-demand-european-commission-3",
+		"topic": "electricity-demand",
+		"metric": "Data-centre energy overhead (PUE)",
+		"subject": "European Union, 681 reporting data centres, weighted by energy use, 2024",
+		"value": 1.36,
+		"low": null,
+		"high": null,
+		"unit": "PUE (total energy / computing energy)",
+		"yearOfData": 2024,
+		"boundary": "Total facility energy divided by computing energy, reported by operators under EU rules. 1.0 would mean no overhead.",
+		"source": {
+			"title": "Report from the Commission to the European Parliament and the Council on the energy efficiency of data centres in the EU, COM(2026) 500 final",
+			"publisher": "European Commission",
+			"type": "intergovernmental",
+			"url": "https://data.consilium.europa.eu/doc/document/ST-13443-2026-INIT/en/pdf",
+			"published": "2026-09-21"
+		},
+		"quote": "In 2024, the average reported PUE of data centres in the EU stood at 1.36",
+		"verified": true,
+		"caveats": "Self-reported and not audited. Small sites (500 to 1,000 kW) averaged 1.64. Higher than the 1.09 Google reports for its own fleet."
+	},
+	{
+		"id": "electricity-demand-ember-europe-1",
+		"topic": "electricity-demand",
+		"metric": "Data-centre electricity use",
+		"subject": "Europe, 2024",
+		"value": 96,
+		"low": null,
+		"high": null,
+		"unit": "TWh",
+		"yearOfData": 2024,
+		"boundary": "All data centres in Europe, all workloads. Covers more countries than the EU.",
+		"source": {
+			"title": "Grids for data centres: ambitious grid planning can win Europe's AI race",
+			"publisher": "Ember",
+			"type": "independent-analyst",
+			"url": "https://ember-energy.org/app/uploads/2025/06/Report-Grids-for-data-centres-in-Europe-PDF.pdf",
+			"published": "2025-06-19"
+		},
+		"quote": "European data centres consumed an estimated 96 TWh of electricity in 2024, equal to 3% of the region's total electricity demand.",
+		"verified": true,
+		"caveats": "Estimate by the market analysts ICIS, published by Ember. Higher than the European Commission's 68 TWh for the EU alone."
+	},
+	{
+		"id": "electricity-demand-ember-europe-2",
+		"topic": "electricity-demand",
+		"metric": "Projected data-centre electricity use",
+		"subject": "Europe, 2030",
+		"value": 168,
+		"low": null,
+		"high": null,
+		"unit": "TWh",
+		"yearOfData": 2030,
+		"boundary": "All data centres in Europe, all workloads.",
+		"source": {
+			"title": "Grids for data centres: ambitious grid planning can win Europe's AI race",
+			"publisher": "Ember",
+			"type": "independent-analyst",
+			"url": "https://ember-energy.org/app/uploads/2025/06/Report-Grids-for-data-centres-in-Europe-PDF.pdf",
+			"published": "2025-06-19"
+		},
+		"quote": "Data centre power demand in Europe is expected to grow to 168 TWh in 2030 and 236 TWh in 2035",
+		"verified": true,
+		"caveats": "Projection by ICIS, published by Ember in June 2025."
+	},
+	{
+		"id": "electricity-demand-statnett-nordic-1",
+		"topic": "electricity-demand",
+		"metric": "Projected data-centre electricity use",
+		"subject": "Nordic region (Norway, Sweden, Denmark, Finland), 2030",
+		"value": 28,
+		"low": null,
+		"high": null,
+		"unit": "TWh per year",
+		"yearOfData": 2030,
+		"boundary": "All data centres in the four countries: 5% of electricity demand, up from 8 TWh in 2024.",
+		"source": {
+			"title": "Nordic data centres to support power demand growth",
+			"publisher": "Argus Media (reporting Statnett projections)",
+			"type": "journalism",
+			"url": "https://www.argusmedia.com/en/news-and-insights/latest-market-news/2806298-nordic-data-centres-to-support-power-demand-growth",
+			"published": "2026-03-26"
+		},
+		"quote": "Power consumption from data centres is forecast to reach 28 TWh/yr regionally by 2030 or 5pc of total demand, up from 8TWh or 2pc of demand in 2024, according to projections by Statnett.",
+		"verified": true,
+		"caveats": "Read in trade press, not in the grid operator's own analysis. By country: 9 TWh Sweden, 8 Denmark, 7 Norway, 4 Finland."
+	},
+	{
+		"id": "electricity-demand-gartner-2026-1",
+		"topic": "electricity-demand",
+		"metric": "Forecast data-centre electricity use",
+		"subject": "World, all data centres, 2026",
+		"value": 565,
+		"low": null,
+		"high": null,
+		"unit": "TWh",
+		"yearOfData": 2026,
+		"boundary": "All data centres, all workloads. 447 TWh in 2025.",
+		"source": {
+			"title": "Gartner: Data center electricity consumption to grow 26% in 2026",
+			"publisher": "Network World (reporting Gartner)",
+			"type": "journalism",
+			"url": "https://www.networkworld.com/article/4193996/gartner-data-center-electricity-consumption-to-grow-26-in-2026.html",
+			"published": "2026-07-07"
+		},
+		"quote": "projected to grow to 565 terawatt hours (TWh) in 2026, up 26% from 447 TWh in 2025",
+		"verified": true,
+		"caveats": "Read in press coverage, not in Gartner's own release. Its 2025 figure is below the IEA's 485 TWh, yet its 2030 forecast, over 1,200 TWh, is above the IEA's 1,000."
+	},
+	{
+		"id": "electricity-demand-gartner-2026-2",
+		"topic": "electricity-demand",
+		"metric": "Forecast electricity use of AI servers",
+		"subject": "World, AI-optimised servers, 2026",
+		"value": 175,
+		"low": null,
+		"high": null,
+		"unit": "TWh",
+		"yearOfData": 2026,
+		"boundary": "Electricity drawn by AI servers alone, without cooling or other equipment. 95 TWh in 2025.",
+		"source": {
+			"title": "Gartner: Data center electricity consumption to grow 26% in 2026",
+			"publisher": "Network World (reporting Gartner)",
+			"type": "journalism",
+			"url": "https://www.networkworld.com/article/4193996/gartner-data-center-electricity-consumption-to-grow-26-in-2026.html",
+			"published": "2026-07-07"
+		},
+		"quote": "They consumed 95 TWh of power in 2025, rose 84.2% to 175 TWh in 2026",
+		"verified": true,
+		"caveats": "From press coverage of a Gartner forecast published mid-year. The IEA's AI-focused data centres are a wider category, so the two do not compare directly."
+	},
+	{
+		"id": "electricity-demand-ai-facility-inventory-1",
+		"topic": "electricity-demand",
+		"metric": "Emissions of AI data centres",
+		"subject": "World, AI-oriented data centres, 2024",
+		"value": 20.4,
+		"low": 19.3,
+		"high": 21,
+		"unit": "MtCO2e",
+		"yearOfData": 2024,
+		"boundary": "Electricity use only, on the grids where the sites are, with on-site generation where known. AI-oriented sites drew 57.2 TWh. No chip making or construction.",
+		"source": {
+			"title": "AI climate trajectories shaped by growth, power choices and decarbonization",
+			"publisher": "arXiv 2611.19080",
+			"type": "academic-preprint",
+			"url": "https://arxiv.org/pdf/2611.19080",
+			"published": "2026-11"
+		},
+		"quote": "emissions increase from 20.4 MtCO₂e in 2024 to 68.7 MtCO₂e in 2030",
+		"verified": true,
+		"caveats": "Range is the 5th to 95th percentile. Counts only sites classed as AI-oriented, so AI running in ordinary data centres is missing. Not peer reviewed."
+	},
+	{
+		"id": "electricity-demand-ai-facility-inventory-2",
+		"topic": "electricity-demand",
+		"metric": "Projected emissions of AI data centres",
+		"subject": "World, AI-oriented data centres, 2030, current policies",
+		"value": 68.7,
+		"low": 60.8,
+		"high": 73.9,
+		"unit": "MtCO2e",
+		"yearOfData": 2030,
+		"boundary": "Electricity use only, from documented expansion plans, with on-site generation where known. No chip making or construction.",
+		"source": {
+			"title": "AI climate trajectories shaped by growth, power choices and decarbonization",
+			"publisher": "arXiv 2611.19080",
+			"type": "academic-preprint",
+			"url": "https://arxiv.org/pdf/2611.19080",
+			"published": "2026-11"
+		},
+		"quote": "emissions increase from 20.4 MtCO₂e in 2024 to 68.7 MtCO₂e in 2030, with parameter-side Monte Carlo 5th–95th percentile ranges of 19.3– 21.0 and 60.8–73.9 MtCO₂e, respectively",
+		"verified": true,
+		"caveats": "Falls to 48.3 Mt if grids follow a path to net zero by 2050. The range covers the model's inputs, not whether the plans are built. Not peer reviewed."
+	},
+	{
+		"id": "electricity-demand-sarker-2035-1",
+		"topic": "electricity-demand",
+		"metric": "Projected data-centre emissions",
+		"subject": "World, all data centres, range across twelve scenarios, 2035",
+		"value": null,
+		"low": 370,
+		"high": 1286,
+		"unit": "MtCO2e per year",
+		"yearOfData": 2035,
+		"boundary": "Annual greenhouse gases of the whole data-centre sector across four infrastructure scenarios and three AI adoption paths.",
+		"source": {
+			"title": "Global Electricity, Water and Carbon Footprints of Data Center Expansion: Scenario-Based Projections and Uncertainty Analysis for 2026–2035",
+			"publisher": "Sarker et al. (University of Texas at El Paso), arXiv 2612.24583",
+			"type": "academic-preprint",
+			"url": "https://arxiv.org/pdf/2612.24583",
+			"published": "2026-12-15"
+		},
+		"quote": "370 to 1,286 Mt CO2e of annual greenhouse-gas emissions",
+		"verified": true,
+		"caveats": "The same scenarios give 890 to 2,370 TWh of electricity. All workloads: the paper does not separate AI. Not peer reviewed."
+	},
+	{
+		"id": "electricity-demand-rutgers-bills-1",
+		"topic": "electricity-demand",
+		"metric": "Effect of a nearby data centre on household electricity bills",
+		"subject": "United States, ZIP codes with a data centre against those without, 2014 to 2024",
+		"value": 1.84,
+		"low": 0.9,
+		"high": 2.09,
+		"unit": "US dollars per month",
+		"yearOfData": 2024,
+		"boundary": "Difference in monthly bills after allowing for household income. Low compares only places with similar bills beforehand; high is the first, unadjusted pass.",
+		"source": {
+			"title": "Are Data Centers Raising Your Electric Bill? Mostly Not. Yet.",
+			"publisher": "New Jersey State Policy Lab, Rutgers University",
+			"type": "academic-report",
+			"url": "https://policylab.rutgers.edu/?p=11153",
+			"published": "2026-06-22"
+		},
+		"quote": "After accounting for income, the estimated increase was about $1.84 per month, again not statistically significant.",
+		"verified": true,
+		"caveats": "The authors' answer is 'mostly not, yet'. Compares places near and far, so costs spread over a whole region do not show up, and the data stop before the 2025 and 2026 price rises. Average bill about $164."
 	},
 	{
 		"id": "fossil-buildout-international-energy-age-1",
@@ -6818,6 +7764,182 @@
 		"quote": "A DeSmog analysis found that fuelling her AI ambitions might add between 76 and 128 megatonnes of CO2 equivalent (CO2e) each year.",
 		"verified": true,
 		"caveats": "Journalist analysis checked by an academic lab, not peer-reviewed. Using a 20-year rather than the more common 100-year warming potential gives methane more weight and raises the total. Not all proposals will go ahead. The 1.3% leakage rate is below the 1.7% EERL measured in peer-reviewed work (2023), to allow for later improvements."
+	},
+	{
+		"id": "fossil-buildout-iea-weo-2026-1",
+		"topic": "fossil-buildout",
+		"metric": "Share of data-centre electricity from coal and gas",
+		"subject": "World, all data centres, 2026",
+		"value": 60,
+		"low": null,
+		"high": null,
+		"unit": "%",
+		"yearOfData": 2026,
+		"boundary": "Electricity physically supplied to data centres, ignoring companies' renewable contracts.",
+		"source": {
+			"title": "World Energy Outlook 2026",
+			"publisher": "International Energy Agency",
+			"type": "intergovernmental",
+			"url": "https://www.iea.org/files/89d1ee44-1629-4c32-bf8f-1fa02fed074c/WorldEnergyOutlook2026.pdf",
+			"published": "2026-11-19"
+		},
+		"quote": "coal- and natural gas-fired generation currently accounts for around 60% of the physical supplies of electricity needed to meet global data centre demand",
+		"verified": true,
+		"caveats": "Approximate in the source."
+	},
+	{
+		"id": "fossil-buildout-iea-weo-2026-2",
+		"topic": "fossil-buildout",
+		"metric": "Projected rise in data-centre emissions",
+		"subject": "World, all data centres, by 2030",
+		"value": 70,
+		"low": null,
+		"high": null,
+		"unit": "% increase",
+		"yearOfData": 2030,
+		"boundary": "Emissions associated with electricity for data centres, driven by more gas and coal generation.",
+		"source": {
+			"title": "World Energy Outlook 2026",
+			"publisher": "International Energy Agency",
+			"type": "intergovernmental",
+			"url": "https://www.iea.org/files/89d1ee44-1629-4c32-bf8f-1fa02fed074c/WorldEnergyOutlook2026.pdf",
+			"published": "2026-11-19"
+		},
+		"quote": "emissions associated with this sector are on track to rise by 70% by 2030",
+		"verified": true,
+		"caveats": "Electricity use doubles over the same period, so emissions per kWh fall. The passage does not state the starting year."
+	},
+	{
+		"id": "fossil-buildout-iea-weo-2026-3",
+		"topic": "fossil-buildout",
+		"metric": "Gas power planned to supply data centres",
+		"subject": "United States, August 2026",
+		"value": 180,
+		"low": null,
+		"high": null,
+		"unit": "GW",
+		"yearOfData": 2026,
+		"boundary": "On-site gas generation linked to data centres: under construction, in preparation or announced.",
+		"source": {
+			"title": "World Energy Outlook 2026",
+			"publisher": "International Energy Agency",
+			"type": "intergovernmental",
+			"url": "https://www.iea.org/files/89d1ee44-1629-4c32-bf8f-1fa02fed074c/WorldEnergyOutlook2026.pdf",
+			"published": "2026-11-19"
+		},
+		"quote": "As of August 2026, around 180 GW of gas-fired capacity was planned in the United States to supply data centres, 11 GW in Canada and 4 GW in the rest of the world combined",
+		"verified": true,
+		"caveats": "Planned, not built: the IEA expects most of it no earlier than the 2030s because gas turbines are scarce. Close to Global Energy Monitor's 189 GW and the Environmental Integrity Project's 191 GW."
+	},
+	{
+		"id": "fossil-buildout-tempo-nox-1",
+		"topic": "fossil-buildout",
+		"metric": "Nitrogen oxide emissions of on-site gas turbines",
+		"subject": "xAI's Colossus II turbines, Southaven, Mississippi, average after February 2026",
+		"value": 870,
+		"low": 705,
+		"high": 1035,
+		"unit": "kg per hour",
+		"yearOfData": 2026,
+		"boundary": "Measured from space by NASA's TEMPO satellite instrument. Range is one standard error.",
+		"source": {
+			"title": "Quantifying AI data center nitrogen oxide (NOx) emissions from space",
+			"publisher": "arXiv 2608.22153",
+			"type": "academic-preprint",
+			"url": "https://arxiv.org/html/2608.22153",
+			"published": "2026-12-09"
+		},
+		"quote": "averaging 870 ± 165 kg h -1 after February 2026, roughly 19 ± 4 times higher than expected from the facility’s March 2026 permit for 41 turbines",
+		"verified": true,
+		"caveats": "The permit covers 41 permanent turbines with pollution controls; the site was still running temporary ones, 14 of 69 with controls in late July 2026. So this compares emissions with what was planned, not a breach finding. Read in the arXiv version."
+	},
+	{
+		"id": "fossil-buildout-colossus-health-1",
+		"topic": "fossil-buildout",
+		"metric": "Early deaths from one data centre's gas turbines (modelled)",
+		"subject": "xAI's Colossus II turbines, Southaven, Mississippi, 2026",
+		"value": 4.4,
+		"low": null,
+		"high": null,
+		"unit": "premature deaths per year",
+		"yearOfData": 2026,
+		"boundary": "Fine particles formed from the turbines' nitrogen oxides, through an air-quality model. Counts particles only, not climate damage.",
+		"source": {
+			"title": "Temporary gas turbines powering a US AI data center created a cross-state air pollution hotspot",
+			"publisher": "arXiv 2611.06115",
+			"type": "academic-preprint",
+			"url": "https://arxiv.org/pdf/2611.06115",
+			"published": "2026-11-04"
+		},
+		"quote": "we estimate that the fleet causes about 4.4 premature deaths per year, more than 80% outside Mississippi",
+		"verified": true,
+		"caveats": "A statistical estimate, not identified deaths. Based on an inventory of the turbines. Valued by the authors at about $49 million a year. Not peer reviewed."
+	},
+	{
+		"id": "fossil-buildout-mit-chen-1",
+		"topic": "fossil-buildout",
+		"metric": "Early deaths from power plants supplying data centres (modelled)",
+		"subject": "United States, 2023",
+		"value": 650,
+		"low": 559,
+		"high": 740,
+		"unit": "premature deaths per year",
+		"yearOfData": 2023,
+		"boundary": "Fine particles (513) and ozone (137) from generating the electricity data centres used. Excludes backup generators, on-site turbines and climate damage.",
+		"source": {
+			"title": "Spatially distributed air quality and health impacts of data center electricity demand in the United States",
+			"publisher": "Chen et al. (MIT), Environmental Research Letters",
+			"type": "academic-peer-reviewed",
+			"url": "https://iopscience.iop.org/article/10.1088/1748-9326/aebbd4",
+			"published": "2026-11-19"
+		},
+		"quote": "totaling 650 (95% CI: 559–740) attributable premature deaths per year",
+		"verified": true,
+		"caveats": "A statistical estimate, not identified deaths. All data-centre workloads, not AI alone. An alternative set of health assumptions gives about 616 (565 and 51, added here). The paper cites an earlier study's 401 a year."
+	},
+	{
+		"id": "fossil-buildout-mit-chen-2",
+		"topic": "fossil-buildout",
+		"metric": "Data centres' share of deaths from power-plant pollution",
+		"subject": "United States, 2023",
+		"value": 5.3,
+		"low": null,
+		"high": null,
+		"unit": "% of power-sector air-pollution deaths",
+		"yearOfData": 2023,
+		"boundary": "Data centres' modelled deaths against all deaths from US power-plant pollution.",
+		"source": {
+			"title": "Spatially distributed air quality and health impacts of data center electricity demand in the United States",
+			"publisher": "Chen et al. (MIT), Environmental Research Letters",
+			"type": "academic-peer-reviewed",
+			"url": "https://iopscience.iop.org/article/10.1088/1748-9326/aebbd4",
+			"published": "2026-11-19"
+		},
+		"quote": "Although data centers account for 3.8% of US electricity generation, these deaths represent 5.3% of total power-sector air pollution mortality.",
+		"verified": true,
+		"caveats": "The share is higher than their share of electricity because of which power plants supply them."
+	},
+	{
+		"id": "fossil-buildout-muller-nber-1",
+		"topic": "fossil-buildout",
+		"metric": "Health and climate damage from data-centre electricity",
+		"subject": "United States, about 2,800 data centres, 2025",
+		"value": 25,
+		"low": null,
+		"high": null,
+		"unit": "billion US dollars per year",
+		"yearOfData": 2025,
+		"boundary": "Air pollution and greenhouse gases from generating the electricity, valued with the risk of early death and a social cost of carbon.",
+		"source": {
+			"title": "Data centers cost the U.S. economy $25 billion a year in hidden health and environmental damage",
+			"publisher": "Fortune (reporting Muller, NBER working paper)",
+			"type": "journalism",
+			"url": "https://fortune.com/2026/04/21/data-centers-environmental-health-costs-25-billion/",
+			"published": "2026-04-21"
+		},
+		"quote": "data centers’ environmental damage last year cost the economy at large $25 billion, of which $3.7 billion is directly tied to AI activities in data centers",
+		"verified": true,
+		"caveats": "Read in a news report; the working paper was not read. Depends strongly on the price put on a tonne of carbon. Not peer reviewed."
 	},
 	{
 		"id": "corporate-emissions-google-1",
@@ -7412,6 +8534,116 @@
 		"quote": "Meta, Microsoft and Google report that emissions from capital equipment (scope 3 category 2), which covers server hardware and other data centre infrastructure, more than doubled since 2020.",
 		"verified": true,
 		"caveats": "'More than doubled' recorded as 2 (a lower bound). The latest year behind the comparison is not stated in the sentence; 2025 is inferred. The same report says upstream supply chains are over half of major tech firms' footprints, and that Apple is the only major tech company assessed with a formal supply-chain renewable electricity target. The PDF text breaks 'capital' across a line ('cap- ital'); joined here."
+	},
+	{
+		"id": "corporate-emissions-meta-3",
+		"topic": "corporate-emissions",
+		"metric": "Company data-centre electricity use",
+		"subject": "Meta data centres, 2025",
+		"value": 24523035,
+		"low": null,
+		"high": null,
+		"unit": "MWh",
+		"yearOfData": 2025,
+		"boundary": "Electricity used by Meta's data centres, all workloads including social media.",
+		"source": {
+			"title": "Meta 2026 Sustainability Report - data tables",
+			"publisher": "Meta",
+			"type": "vendor",
+			"url": "https://sustainability.atmeta.com/wp-content/uploads/2026/08/Meta-2026-Sustainability-Report.pdf",
+			"published": "2026-11-19"
+		},
+		"quote": "Data centers total 9,117,122 11,167,416 14,975,435 18,061,781 24,523,035",
+		"verified": true,
+		"caveats": "Table row, 2021 to 2025: up 36% in a year (calculated here). Company self-report."
+	},
+	{
+		"id": "corporate-emissions-tencent-1",
+		"topic": "corporate-emissions",
+		"metric": "Corporate greenhouse-gas emissions",
+		"subject": "Tencent, scopes 1, 2 and 3, 2025",
+		"value": 5965348,
+		"low": null,
+		"high": null,
+		"unit": "tCO2e",
+		"yearOfData": 2025,
+		"boundary": "All three scopes as reported, after renewable electricity purchases.",
+		"source": {
+			"title": "Environmental, Social and Governance Report 2025",
+			"publisher": "Tencent",
+			"type": "vendor",
+			"url": "https://static.www.tencent.com/uploads/2026/04/09/34cdfa7393ee49cd5677b28f38c68d74.pdf",
+			"published": "2026-04-09"
+		},
+		"quote": "Total GHG emissions (Scopes 1, 2, 3) (tCO2e)2,3,4 5,965,348.0 6,056,610.1 5,793,823.7",
+		"verified": true,
+		"caveats": "Table row, columns 2025, 2024, 2023, with footnote marks. Fell slightly while electricity use rose 35%, which reflects more renewable purchases: Tencent reports 48.5% renewable electricity in 2025 against 22.0% in 2024. Company self-report."
+	},
+	{
+		"id": "corporate-emissions-tencent-2",
+		"topic": "corporate-emissions",
+		"metric": "Corporate electricity use",
+		"subject": "Tencent, 2025",
+		"value": 8669131.7,
+		"low": null,
+		"high": null,
+		"unit": "MWh",
+		"yearOfData": 2025,
+		"boundary": "All electricity used by the company, offices and data centres, all workloads.",
+		"source": {
+			"title": "Environmental, Social and Governance Report 2025",
+			"publisher": "Tencent",
+			"type": "vendor",
+			"url": "https://static.www.tencent.com/uploads/2026/04/09/34cdfa7393ee49cd5677b28f38c68d74.pdf",
+			"published": "2026-04-09"
+		},
+		"quote": "Electricity consumption (MWh) 8,669,131.7 6,429,609.9 5,114,669.0",
+		"verified": true,
+		"caveats": "Table row, columns 2025, 2024, 2023: up 35% in a year (calculated here). Company self-report."
+	},
+	{
+		"id": "corporate-emissions-samsung-1",
+		"topic": "corporate-emissions",
+		"metric": "Chipmaker electricity use",
+		"subject": "Samsung Electronics, all sites worldwide, 2025",
+		"value": 33509,
+		"low": null,
+		"high": null,
+		"unit": "GWh",
+		"yearOfData": 2025,
+		"boundary": "All sites and products: chips, phones, displays and appliances, not AI alone.",
+		"source": {
+			"title": "Samsung Electronics Sustainability Report 2026",
+			"publisher": "Samsung Electronics",
+			"type": "vendor",
+			"url": "https://www.samsung.com/global/sustainability/media/pdf/Samsung_Electronics_Sustainability_Report_2026_ENG.pdf",
+			"published": "2026-06-26"
+		},
+		"quote": "Electricity GWh 29,956 32,083 33,509",
+		"verified": true,
+		"caveats": "Table row, 2023 to 2025. AI memory is one part of this, and the report does not separate it. Company self-report."
+	},
+	{
+		"id": "corporate-emissions-samsung-2",
+		"topic": "corporate-emissions",
+		"metric": "Chipmaker emissions from electricity, location-based",
+		"subject": "Samsung Electronics, scope 2, 2025",
+		"value": 15042,
+		"low": null,
+		"high": null,
+		"unit": "thousand tCO2e",
+		"yearOfData": 2025,
+		"boundary": "Emissions of the grids Samsung draws on, before renewable purchases are deducted. All products, not AI alone.",
+		"source": {
+			"title": "Samsung Electronics Sustainability Report 2026",
+			"publisher": "Samsung Electronics",
+			"type": "vendor",
+			"url": "https://www.samsung.com/global/sustainability/media/pdf/Samsung_Electronics_Sustainability_Report_2026_ENG.pdf",
+			"published": "2026-06-26"
+		},
+		"quote": "Indirect emissions (Scope 2, Region based) 1,000 tonnes CO₂e 14,570 15,011 15,042",
+		"verified": true,
+		"caveats": "Table row, 2023 to 2025. After renewable purchases the company reports 9.5 million tonnes. Company self-report."
 	},
 	{
 		"id": "grid-intensity-ember-1",
