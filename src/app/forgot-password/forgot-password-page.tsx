@@ -4,7 +4,7 @@ import { useCallback, useState } from "react";
 
 import { AuthLayout, FormAlert } from "#/components/auth-layout";
 import { Link } from "#/components/link";
-import { authClient } from "#/lib/auth-client";
+import { withAuthClient } from "#/lib/with-auth-client";
 
 export const ForgotPassword = () => {
 	const [sentTo, setSentTo] = useState<string | null>(null);
@@ -16,10 +16,12 @@ export const ForgotPassword = () => {
 		const email = String(new FormData(e.currentTarget).get("email"));
 		setPending(true);
 		setError(null);
-		const { error: requestError } = await authClient.requestPasswordReset({
-			email,
-			redirectTo: "/reset-password",
-		});
+		const { error: requestError } = await withAuthClient((client) =>
+			client.requestPasswordReset({
+				email,
+				redirectTo: "/reset-password",
+			})
+		);
 		setPending(false);
 		if (requestError) {
 			setError(requestError.message ?? "Something went wrong. Try again.");

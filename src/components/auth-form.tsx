@@ -11,10 +11,10 @@ import { GitHubButton, useLeaveForGitHub } from "#/components/github-button";
 import { Link } from "#/components/link";
 import { PasswordField } from "#/components/password-field";
 import { analyticsPerson, setPerson, track } from "#/lib/analytics";
-import { authClient } from "#/lib/auth-client";
 import { githubErrorMessage } from "#/lib/github-errors";
 import { withGitHubSignInEvent } from "#/lib/github-sign-in-event";
 import { OPERATOR } from "#/lib/site";
+import { withAuthClient } from "#/lib/with-auth-client";
 import { enterAs } from "#/server/navigation";
 
 const SUBMIT_LABEL = {
@@ -46,18 +46,20 @@ const GitHubSignIn = ({
 }) => {
 	const start = useCallback(
 		() =>
-			authClient.signIn.social({
-				provider: "github",
-				// Someone who has an account already and signs up again with
-				// GitHub is only signing in, so isn't sent to the wizard. Each
-				// address says which event the page sends (the root route).
-				callbackURL: withGitHubSignInEvent(
-					mode === "signup" ? DEFAULT_REDIRECT : redirectTo,
-					"signed_in"
-				),
-				newUserCallbackURL: withGitHubSignInEvent("/welcome", "signed_up"),
-				errorCallbackURL: pageFor(mode, redirectTo),
-			}),
+			withAuthClient((client) =>
+				client.signIn.social({
+					provider: "github",
+					// Someone who has an account already and signs up again with
+					// GitHub is only signing in, so isn't sent to the wizard. Each
+					// address says which event the page sends (the root route).
+					callbackURL: withGitHubSignInEvent(
+						mode === "signup" ? DEFAULT_REDIRECT : redirectTo,
+						"signed_in"
+					),
+					newUserCallbackURL: withGitHubSignInEvent("/welcome", "signed_up"),
+					errorCallbackURL: pageFor(mode, redirectTo),
+				})
+			),
 		[mode, redirectTo]
 	);
 	const { error, leave, pending } = useLeaveForGitHub(
@@ -102,14 +104,15 @@ export const AuthForm = ({
 			setPending(true);
 			setError(null);
 
-			const { data, error: authError } =
+			const { data, error: authError } = await withAuthClient((client) =>
 				mode === "signup"
-					? await authClient.signUp.email({
+					? client.signUp.email({
 							email,
 							password,
 							name: String(form.get("name")),
 						})
-					: await authClient.signIn.email({ email, password });
+					: client.signIn.email({ email, password })
+			);
 
 			setPending(false);
 			if (authError) {

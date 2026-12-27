@@ -17,7 +17,6 @@ import { useUser } from "#/components/session";
 import { useSettings } from "#/components/use-settings";
 import { useAfterSignOut } from "#/lib/after-sign-out";
 import { NO_CAPTURE, track } from "#/lib/analytics";
-import { authClient } from "#/lib/auth-client";
 import { budgetFrom, isValidBudget } from "#/lib/budget";
 import { focusOnMount } from "#/lib/focus-on-mount";
 import { githubErrorMessage } from "#/lib/github-errors";
@@ -31,6 +30,7 @@ import {
 	signInMethodsQuery,
 } from "#/lib/queries";
 import { CLI_PACKAGE } from "#/lib/site";
+import { withAuthClient } from "#/lib/with-auth-client";
 
 /** The page's sections, in order. Other pages link to #agents and #your-data. */
 const SECTIONS = [
@@ -232,9 +232,9 @@ const ProfileForm = ({
 				return;
 			}
 			setPending(true);
-			const { error } = await authClient
-				.updateUser({ name: next })
-				.finally(() => setPending(false));
+			const { error } = await withAuthClient((client) =>
+				client.updateUser({ name: next })
+			).finally(() => setPending(false));
 			if (error) {
 				setStatus({ ok: false, text: error.message ?? "Could not save." });
 				return;
@@ -294,9 +294,9 @@ const AnalyticsAnonymity = ({
 			setChecked(next);
 			setPending(true);
 			setStatus(null);
-			const { error } = await authClient
-				.updateUser({ analyticsAnonymous: next })
-				.finally(() => setPending(false));
+			const { error } = await withAuthClient((client) =>
+				client.updateUser({ analyticsAnonymous: next })
+			).finally(() => setPending(false));
 			if (error) {
 				setChecked(!next);
 				setStatus({ ok: false, text: error.message ?? "Could not save." });
@@ -342,13 +342,13 @@ const PasswordForm = () => {
 		const form = e.currentTarget;
 		const data = new FormData(form);
 		setPending(true);
-		const { error } = await authClient
-			.changePassword({
+		const { error } = await withAuthClient((client) =>
+			client.changePassword({
 				currentPassword: String(data.get("current")),
 				newPassword: String(data.get("next")),
 				revokeOtherSessions: true,
 			})
-			.finally(() => setPending(false));
+		).finally(() => setPending(false));
 		if (error) {
 			setStatus({ ok: false, text: error.message ?? "Could not change it." });
 			return;
@@ -398,9 +398,9 @@ const AddPassword = ({ email }: { email: string }) => {
 
 	const send = useCallback(async () => {
 		setPending(true);
-		const { error } = await authClient
-			.requestPasswordReset({ email, redirectTo: "/reset-password" })
-			.finally(() => setPending(false));
+		const { error } = await withAuthClient((client) =>
+			client.requestPasswordReset({ email, redirectTo: "/reset-password" })
+		).finally(() => setPending(false));
 		setStatus(
 			error
 				? { ok: false, text: error.message ?? "Could not send it. Try again." }
@@ -432,11 +432,13 @@ const AddPassword = ({ email }: { email: string }) => {
 const BACK_TO_ACCOUNT = "/settings#account";
 
 const startConnecting = () =>
-	authClient.linkSocial({
-		provider: "github",
-		callbackURL: BACK_TO_ACCOUNT,
-		errorCallbackURL: BACK_TO_ACCOUNT,
-	});
+	withAuthClient((client) =>
+		client.linkSocial({
+			provider: "github",
+			callbackURL: BACK_TO_ACCOUNT,
+			errorCallbackURL: BACK_TO_ACCOUNT,
+		})
+	);
 
 const githubNote = ({
 	connected,
@@ -685,11 +687,13 @@ const ClearUsage = () => {
 const BACK_TO_DELETE = "/settings?next=delete-account#danger-zone";
 
 const signInToDelete = () =>
-	authClient.signIn.social({
-		provider: "github",
-		callbackURL: BACK_TO_DELETE,
-		errorCallbackURL: BACK_TO_DELETE,
-	});
+	withAuthClient((client) =>
+		client.signIn.social({
+			provider: "github",
+			callbackURL: BACK_TO_DELETE,
+			errorCallbackURL: BACK_TO_DELETE,
+		})
+	);
 
 /**
  * Without a password, Better Auth deletes an account only for a session from
@@ -770,9 +774,9 @@ const DeleteAccount = ({
 				? String(new FormData(e.currentTarget).get("password"))
 				: undefined;
 			setPending(true);
-			const { error } = await authClient
-				.deleteUser(password === undefined ? {} : { password })
-				.finally(() => setPending(false));
+			const { error } = await withAuthClient((client) =>
+				client.deleteUser(password === undefined ? {} : { password })
+			).finally(() => setPending(false));
 			if (error?.code === "SESSION_EXPIRED") {
 				setOpen(false);
 				setNeedsSignIn(true);
