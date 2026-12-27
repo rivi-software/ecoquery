@@ -6,7 +6,7 @@ import { useCallback, useState } from "react";
 import { AuthLayout, FormAlert } from "#/components/auth-layout";
 import { Link } from "#/components/link";
 import { PasswordField } from "#/components/password-field";
-import { authClient } from "#/lib/auth-client";
+import { withAuthClient } from "#/lib/with-auth-client";
 
 /** The emailed link lands here with ?token=, or ?error= if it is no longer valid. */
 export const ResetPassword = ({
@@ -30,10 +30,12 @@ export const ResetPassword = ({
 			const newPassword = String(new FormData(e.currentTarget).get("password"));
 			setPending(true);
 			setError(null);
-			const { error: resetError } = await authClient.resetPassword({
-				newPassword,
-				token,
-			});
+			const { error: resetError } = await withAuthClient((client) =>
+				client.resetPassword({
+					newPassword,
+					token,
+				})
+			);
 			setPending(false);
 			if (resetError) {
 				setError(
