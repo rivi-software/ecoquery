@@ -4,7 +4,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 
 import { NavigationProvider } from "#/components/link";
 import { SessionProvider } from "#/components/session";
@@ -36,15 +36,20 @@ const queryClient = (): QueryClient => {
 const useAnalytics = (session: Session | null) => {
 	const { id, name, email, createdAt, analyticsAnonymous } =
 		session?.user ?? {};
-	// Before PostHog starts, so its first pageview is already counted right
-	useEffect(() => {
+	// Before PostHog starts, so its first pageview is already counted right. In a
+	// layout effect because pages run their effects before this parent does: an
+	// event a page sends as it opens, like the setup wizard's first step, would
+	// otherwise count as a visitor's.
+	useLayoutEffect(() => {
 		setPerson(
 			id && name !== undefined && email && createdAt
 				? analyticsPerson({ id, name, email, createdAt, analyticsAnonymous })
 				: null
 		);
-		initAnalytics();
 	}, [id, name, email, createdAt, analyticsAnonymous]);
+	useEffect(() => {
+		initAnalytics();
+	}, []);
 };
 
 /**
