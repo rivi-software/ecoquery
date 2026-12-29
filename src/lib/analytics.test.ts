@@ -200,6 +200,8 @@ describe("analytics audience", () => {
 	});
 
 	it("strips query strings from the addresses inside recordings", () => {
+		// Compressed by the recorder, a page's links would be out of reach
+		expect(config?.session_recording).toMatchObject({ compress_events: false });
 		const sent = beforeSend(
 			event("$snapshot", {
 				$snapshot_data: [
@@ -207,11 +209,31 @@ describe("analytics audience", () => {
 						type: 4,
 						data: { href: "https://ecoquery.eu/reset-password?token=secret" },
 					},
+					{
+						type: 2,
+						data: {
+							node: {
+								tagName: "a",
+								attributes: {
+									href: "https://ecoquery.eu/reset-password?token=secret#main",
+								},
+							},
+						},
+					},
 				],
 			})
 		);
 		expect(sent?.properties.$snapshot_data).toStrictEqual([
 			{ type: 4, data: { href: "https://ecoquery.eu/reset-password" } },
+			{
+				type: 2,
+				data: {
+					node: {
+						tagName: "a",
+						attributes: { href: "https://ecoquery.eu/reset-password#main" },
+					},
+				},
+			},
 		]);
 	});
 

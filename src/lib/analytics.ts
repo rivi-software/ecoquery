@@ -247,6 +247,11 @@ export const initAnalytics = (): Promise<PostHog> | undefined => {
 			// Off until the recorder has loaded, for those who allowed it
 			disable_session_recording: true,
 			session_recording: {
+				// The recorder writes links in full, so the skip link on a page opened
+				// from a password-reset email would hold its token. before_send strips
+				// it, but can't see into parts the recorder has compressed itself.
+				// Requests are still compressed as a whole.
+				compress_events: false,
 				maskAllInputs: true,
 				maskTextSelector: "*",
 				maskTextFn: maskReplayText,

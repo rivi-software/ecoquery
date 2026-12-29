@@ -47,7 +47,7 @@ const STORED = [
 	],
 	[
 		"Analytics",
-		"Which pages are visited and how quickly they load, clicks, where on a page people click and scroll, the browser, an approximate location from the IP address, whether the visitor was signed in, and errors the site runs into. Also what was done, such as logging usage (with its kind, count, tool and model if picked from the site's lists, and whether it came from the form, an import or an agent), importing chat history (with the number of conversations), going through the setup steps, making a token or sending a contact message, but never a note, a token or anything else you type. From agents using the EcoQuery MCP server: the agent app's name and version, which tools it calls, how long each call takes and whether it fails, but never what it sends or gets back. Sent through this site to PostHog in the EU.",
+		"Which pages are visited and how quickly they load, clicks, where on a page people click and scroll, the browser, an approximate location from the IP address, whether the visitor was signed in, and errors the site runs into. Also what was done, such as logging usage (with its kind, count, tool and model if they're well-known ones, and whether it came from the form, an import or an agent), importing chat history (with the number of conversations), going through the setup steps, making a token or sending a contact message, but never a note, a token or anything else you type. From agents using the EcoQuery MCP server: the agent app's name and version, which tools it calls, how long each call takes and whether it fails, but never what it sends or gets back. Sent through this site to PostHog in the EU.",
 	],
 	[
 		"Analytics tied to your account",
